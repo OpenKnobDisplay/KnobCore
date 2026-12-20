@@ -1,5 +1,7 @@
 # waveshare_esp32p4_knob – KnobCore auf dem Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75 (nur ESP-IDF).
 #
+# knob_start() (knob_main.h) startet eine App: Display, Oberfläche mit ihrem Modul, Eingaben, WLAN,
+# Uhrzeit, Update und Wächter. Die App liefert nur Modul, Namen und ihren eigenen Start.
 # Display und Touch, Drehring, Gehäusetaste, Lagesensor, Akku (AXP2101), Takt und Energiesparen, WLAN über
 # den Funk-Coprozessor, Update über WLAN, Einstellungen im NVS, Uhrzeit. Die Hardware-Beschreibung (Pins,
 # I2C, Display, Touch …) kommt aus der Board-Beschreibung von Waveshare (Komponente waveshare_boards);
@@ -7,7 +9,7 @@
 # Gerätenamen darauf zu. Ein anderes Gerät bekommt einen eigenen Ordner unter boards/.
 
 set(SK_BOARD_NAME "esp32_p4_knob_touch_amoled_1_75")
-set(board_srcs sk_board.c sk_button.c sk_imu.c sk_irqwatch.c sk_knob.c sk_lv_mem.c sk_ota.c sk_panel_init.c
+set(board_srcs knob_main.c sk_board.c sk_button.c sk_imu.c sk_irqwatch.c sk_knob.c sk_lv_mem.c sk_ota.c sk_panel_init.c
                sk_periph.c sk_plog.c sk_pm.c sk_power.c sk_powerlog.c sk_profile.c sk_realloc.c sk_settings.c
                sk_time.c sk_wifi.c)
 set(board_includes .)
@@ -54,7 +56,7 @@ idf_component_register(
            esp_driver_i2c esp_driver_i2s lvgl
   PRIV_REQUIRES esp_lcd_co5300 esp_lcd_touch_cst9217 esp-extconn esp_wifi esp_netif esp_event
                 nvs_flash esp_timer pthread app_update esp_app_format esp_https_ota esp_http_client mbedtls
-                esp_driver_gpio esp_driver_ledc esp_driver_gptimer esp_pm lwip)
+                esp_driver_gpio esp_driver_ledc esp_driver_gptimer esp_pm lwip esp_system)
 
 # Der Board Manager findet die erzeugten Tabellen über Linker-Abschnitte. Ohne WHOLE_ARCHIVE
 # würfe der Linker sie als „unbenutzt“ weg.

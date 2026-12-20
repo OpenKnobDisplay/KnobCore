@@ -38,6 +38,11 @@ typedef struct ui_module_s {
 
     /* Drehring: n Rasten, dt_ms Abstand je Raste (für die Beschleunigung). Der Rahmen hat schon geweckt. */
     void (*detent)(int n, uint32_t dt_ms);
+    /* Tastatur im Simulator (ui_input_key, ui_key_t aus ui.h) und Gesten aus Messabläufen (ui_input_tap,
+     * ui_input_long_press). Touch selbst wertet das Modul in seinen eigenen Objekten aus. NULL = nichts. */
+    void (*key)(int key);
+    void (*tap)(int x, int y);
+    void (*long_press)(int x, int y);
 
     /* Standby beginnt bzw. endet (z. B. Abfragen seltener stellen). */
     void (*sleep)(void);

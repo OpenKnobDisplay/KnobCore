@@ -103,8 +103,6 @@ typedef struct {
 /** Baut die Oberfläche auf. Vorher müssen lv_init() und das Display eingerichtet sein. */
 bool ui_init(const ui_config_t *cfg);
 
-/** Zuletzt gewählter Raum (UUID) aus den Einstellungen, "" = keiner. Erst nach ui_init gültig. */
-const char *ui_last_room(void);
 /** Noch nicht geschriebene Einstellungen sofort speichern (vor dem Beenden; im LVGL-Kontext). */
 void ui_save_settings_now(void);
 
@@ -124,9 +122,9 @@ typedef enum {
     UI_KEY_VIEW,   /* V: Cover/Titel */
     UI_KEY_ROTATION, /* R: Drehmodus wechseln */
 } ui_key_t;
-void ui_input_key(ui_key_t key);
+void ui_input_key(ui_key_t key); /* an das Modul (ui_module_t.key) */
 
-/** Testhilfen (Skripte im Simulator): Gesten ohne Maus auslösen. */
+/** Testhilfen (Skripte im Simulator): Gesten ohne Maus auslösen (an das Modul). */
 void ui_input_tap(int x, int y);
 void ui_input_long_press(int x, int y);
 void ui_input_hold(void); /* 3 s halten: Standby */

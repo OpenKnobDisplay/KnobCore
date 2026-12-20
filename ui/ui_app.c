@@ -723,6 +723,21 @@ void ui_input_button(ui_btn_event_t ev)
     ui_dirty();
 }
 
+void ui_input_key(ui_key_t key)
+{
+    if (s_mod && s_mod->key) s_mod->key((int)key);
+}
+
+void ui_input_tap(int x, int y)
+{
+    if (s_mod && s_mod->tap) s_mod->tap(x, y);
+}
+
+void ui_input_long_press(int x, int y)
+{
+    if (s_mod && s_mod->long_press) s_mod->long_press(x, y);
+}
+
 void ui_input_hold(void)
 {
     ui_standby_enter(true);
