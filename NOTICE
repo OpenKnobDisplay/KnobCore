@@ -2,3 +2,7 @@ KnobCore
 Copyright 2026 KnobCore contributors
 
 Lizenziert unter der Apache License 2.0 (siehe LICENSE).
+
+Der Code stammt ursprünglich aus SoKnob (https://github.com/timo-g/SoKnob, Apache-2.0).
+Enthält eine geänderte Kopie von esp-extconn (Espressif Systems, Apache-2.0) und die Schrift
+Inter (The Inter Project Authors, SIL Open Font License 1.1).

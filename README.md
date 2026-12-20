@@ -3,34 +3,68 @@
 Gemeinsamer Kern für Firmware auf dem **Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75** (rundes 466×466-AMOLED,
 Drehring, Touch, Akku): Board, Display, Touch, Drehring, Gehäusetaste, Akku, WLAN mit Einrichtung übers Handy,
 Updates über WLAN (OTA) und der Rahmen der Oberfläche (Standby mit Uhr, Helligkeit, Hinweise, Einstellungen,
-UI-Bausteine für den runden Bildschirm, LVGL 9).
+UI-Bausteine für den runden Bildschirm mit Glas-Design, LVGL 9).
 
-> **Status: in Vorbereitung.** Der Code entsteht gerade in [SoKnob](https://github.com/timo-g/SoKnob) und zieht
-> nach dem Umbau hierher um.
+> **Status: frisch aus [SoKnob](https://github.com/timo-g/SoKnob) herausgelöst.** Die Schnittstellen können
+> sich noch ändern, solange es nur eine App gibt.
 
 ## Wer nutzt KnobCore?
 
 | Projekt | Was |
 |---|---|
-| [SoKnob](https://github.com/timo-g/SoKnob) | Fernbedienung für Sonos-Lautsprecher (eine App: Musik) |
-| [HomeKnob](https://github.com/timo-g/HomeKnob) | Smarthome-Steuerung mit mehreren Apps, umgeschaltet mit der Gehäusetaste |
+| [SoKnob](https://github.com/timo-g/SoKnob) | Fernbedienung für Sonos-Lautsprecher (eine App) |
+| [HomeKnob](https://github.com/timo-g/HomeKnob) | Smarthome-Steuerung mit mehreren Apps, umgeschaltet mit der Gehäusetaste (geplant) |
 
-Beide binden KnobCore über den Komponenten-Manager von ESP-IDF ein (`idf_component.yml`, Quelle `git:`),
-Releases mit fester Version, Entwicklung mit `main`. Ein Fix in KnobCore gilt damit für alle Projekte.
+Ein Fix in KnobCore gilt damit für alle Projekte.
 
-## Aufbau (geplant)
+## Aufbau
 
 | Ordner | Was |
 |---|---|
-| `components/knob_board/` | Board-Unterstützung; je Gerät ein Ordner unter `boards/`, Auswahl per Kconfig |
-| `components/knob_shell/` | Rahmen: Takt, Standby, Helligkeit, Akku, Hinweise, Einstellungsspeicher, Modul-Schnittstelle |
-| `components/knob_kit/` | UI-Bausteine: Glas-Design, Listen, Wertelisten, Schriften, Symbole |
-| `components/knob_setup/` | WLAN-Einrichtung übers Handy, Updates über WLAN |
-| `sim/` | PC-Simulator (SDL) und Host-Tests |
+| `knobcore/` | Der Kern als ESP-IDF-Komponente, plattformunabhängig (auch im PC-Simulator): `ui/` Rahmen, Bausteine, Glas, Wertelisten, Einstellungsspeicher, Standby, Modul-Schnittstelle; `setup/` WLAN-Einrichtung und Update-Logik; `i18n/` Sprachen mit eigenem Katalog `lang/`; `base/` Zeit und Adressen; `fonts/` Inter; `tools/i18n.py` |
+| `boards/waveshare_esp32p4_knob/` | Das Gerät (nur ESP-IDF): Display und Touch, Drehring, Taste, Lagesensor, Akku (AXP2101), Takt und Energiesparen, WLAN über den Funk-Coprozessor, Update über WLAN, NVS, Uhrzeit, `knob_start()`; menuconfig-Menü „KnobCore“ |
+| `components/esp-extconn/` | angepasste Kopie von Espressifs esp-extconn (Funk-Coprozessor ganz aus im Standby) |
 
-Apps sind Module (`ui_module.h`): Der Rahmen treibt sie an (Takt, Drehring, Standby), die Gehäusetaste gehört
-dem Rahmen.
+Weitere Geräte bekommen je einen Ordner unter `boards/`.
+
+## Eine App einbinden
+
+Eine App ist ein Modul (`knobcore/ui/include/ui_module.h`): eine Tabelle von Funktionen für Aufbau, Takt,
+Drehring, Schlafen und Wecken. Der Rahmen treibt sie an; die Gehäusetaste gehört dem Rahmen.
+
+**Gerät (ESP-IDF):** In `main/idf_component.yml` der App nur das Board eintragen; Kern und esp-extconn kommen
+mit:
+
+```yaml
+dependencies:
+  timo-g/waveshare_esp32p4_knob:
+    git: https://github.com/timo-g/KnobCore.git
+    path: boards/waveshare_esp32p4_knob
+    version: main        # Releases: ein Tag, z. B. v0.1.0
+```
+
+`idf.py` lädt das beim Bauen nach `managed_components/` und hält den genauen Stand in `dependencies.lock`
+fest. Neuen Stand holen: `idf.py update-dependencies`. `app_main()` ruft dann nur `knob_start()` auf
+(`knob_main.h`) mit dem Modul, dem Namen und dem eigenen Start der App.
+
+**PC (Simulator, Tests):** mit CMake `FetchContent` (`SOURCE_SUBDIR knobcore`); das liefert die
+Bibliotheken `knob_base`, `knob_i18n`, `knob_setup` und mit LVGL `knob_ui`. Übersetzungen der App nennt
+`KNOB_APP_LANG_DIR`.
+
+**Lokal am Kern entwickeln:** Die Umgebungsvariable `KNOBCORE_PATH` auf diese Arbeitskopie setzen. Die App
+nimmt dann (bei SoKnob eingebaut) die lokalen Komponenten statt der von GitHub.
+
+## Sprachen
+
+Quelltext ist Deutsch (`TR("…")`, in Tabellen `N_("…")`). Die Texte des Kerns stehen in `knobcore/lang/`,
+die der App in ihrem eigenen Katalog; beim Bauen werden beide zusammengeführt. Pflegen:
+
+```bash
+python3 knobcore/tools/i18n.py core update
+```
 
 ## Lizenz
 
-Apache License 2.0, siehe [LICENSE](LICENSE). Unabhängiges Hobbyprojekt, nicht von Waveshare.
+Apache License 2.0, siehe [LICENSE](LICENSE). Schrift Inter: SIL Open Font License 1.1
+(`knobcore/fonts/OFL.txt`). esp-extconn: Apache-2.0, Espressif (geändert, siehe
+`components/esp-extconn/SOKNOB.md`). Unabhängiges Hobbyprojekt, nicht von Waveshare oder Espressif.

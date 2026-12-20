@@ -7,6 +7,7 @@
 # I2C, Display, Touch …) kommt aus der Board-Beschreibung von Waveshare (Komponente waveshare_boards);
 # der Board Manager von Espressif erzeugt daraus beim Konfigurieren C-Tabellen, sk_board.c greift über
 # Gerätenamen darauf zu. Ein anderes Gerät bekommt einen eigenen Ordner unter boards/.
+# Die Schriften bettet knobcore ein (knobcore/fonts).
 
 set(SK_BOARD_NAME "esp32_p4_knob_touch_amoled_1_75")
 set(board_srcs knob_main.c sk_board.c sk_button.c sk_imu.c sk_irqwatch.c sk_knob.c sk_lv_mem.c sk_ota.c sk_panel_init.c
@@ -43,15 +44,9 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
   list(APPEND board_includes "${gen_dir}")
 endif()
 
-# Schriften (Inter, knobcore/fonts) werden eingebettet. Im Programm heißen sie dann
-# _binary_Inter_Regular_ttf_start/_end (Anfang und Ende im Speicher).
-set(font_dir "${CMAKE_CURRENT_LIST_DIR}/../../fonts")
-
 idf_component_register(
   SRCS ${board_srcs}
   INCLUDE_DIRS ${board_includes}
-  EMBED_FILES "${font_dir}/Inter-Light.ttf" "${font_dir}/Inter-Regular.ttf"
-              "${font_dir}/Inter-SemiBold.ttf" "${font_dir}/Inter-Bold.ttf"
   REQUIRES knobcore esp_board_manager esp_codec_dev esp_lcd esp_lcd_touch esp_lvgl_adapter
            esp_driver_i2c esp_driver_i2s lvgl
   PRIV_REQUIRES esp_lcd_co5300 esp_lcd_touch_cst9217 esp-extconn esp_wifi esp_netif esp_event

@@ -1,6 +1,7 @@
 # Abhängigkeiten des Boards aus der ESP-Komponenten-Registry (components.espressif.com).
 # idf.py lädt sie beim Bauen nach managed_components/ und hält die genauen Stände in
-# dependencies.lock des Projekts fest.
+# dependencies.lock des Projekts fest. Eine App braucht nur dieses Board als Abhängigkeit; Kern und
+# esp-extconn kommen von hier mit (aus demselben Stand des Repos KnobCore).
 dependencies:
   idf: ">=6.1"
   lvgl/lvgl:
@@ -23,9 +24,15 @@ dependencies:
     version: "0.7.3"
     public: true
   # WLAN über den Funk-Coprozessor (SDIO). Stellt dieselbe esp_wifi-API bereit wie ein Chip mit
-  # eingebautem WLAN; der P4 selbst hat keins.
-  # Eigene Kopie (firmware/components/esp-extconn, Apache-2.0) mit Neustart des Coprozessors ohne Neustart des
-  # Geräts (esp_extconn_power_off/esp_extconn_restart), damit er im Standby ganz aus sein kann.
+  # eingebautem WLAN; der P4 selbst hat keins. Eigene Kopie (components/esp-extconn dieses Repos,
+  # Apache-2.0) mit Neustart des Coprozessors ohne Neustart des Geräts (esp_extconn_power_off/
+  # esp_extconn_restart), damit er im Standby ganz aus sein kann.
   espressif/esp-extconn:
-    version: "0.4.0"
-    override_path: "../../../esp-extconn"
+    git: https://github.com/timo-g/KnobCore.git
+    path: components/esp-extconn
+    version: main
+  # Der Kern (Oberfläche, Einstellungen, WLAN-Einrichtung, Sprachen)
+  timo-g/knobcore:
+    git: https://github.com/timo-g/KnobCore.git
+    path: knobcore
+    version: main
