@@ -1,0 +1,218 @@
+/* SPDX-FileCopyrightText: 2026 SoKnob contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+/**
+ * scr_standby.c – Standby-Uhr (screens/standby.py): schlanke analoge oder digitale Uhr auf Schwarz.
+ *
+ * Auf dem AMOLED leuchten nur die Pixel der Uhr; der Rest ist echtes Schwarz und braucht keinen
+ * Strom. Neu gezeichnet wird nur einmal pro Minute (kein Sekundenzeiger). Damit nichts einbrennt,
+ * wandert die Uhr dabei jedes Mal um ein paar Pixel (Spirale, höchstens SHIFT_MAX).
+ * Auf dem Gerät: Zeit aus der RTC (PCF85063) bzw. per SNTP, zwischen den Minuten Light-Sleep.
+ */
+#include "ui_core.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <time.h>
+
+#define SHIFT_MAX 7
+
+static const char *const WEEKDAYS[] = {N_("So."), N_("Mo."), N_("Di."), N_("Mi."), N_("Do."), N_("Fr."), N_("Sa.")};
+static const char *const MONTHS[] = {N_("Jan."), N_("Feb."), N_("März"), N_("Apr."), N_("Mai"), N_("Juni"),
+                                     N_("Juli"), N_("Aug."), N_("Sep."), N_("Okt."), N_("Nov."), N_("Dez.")};
+#define INK  lv_color_make(232, 232, 236)
+#define SOFT lv_color_make(120, 120, 128)
+
+static lv_obj_t *s_root, *s_face, *s_caption[2]; /* Vorschau in den Einstellungen */
+static lv_obj_t *s_digits[5], *s_date;            /* digital */
+static lv_obj_t *s_analog, *s_ticks[60], *s_hour, *s_min, *s_hub, *s_hub_hole, *s_day;
+static lv_obj_t *s_batt; /* Ladestand in %, nur mit Akku; wandert mit der Uhr, neu einmal pro Minute */
+static lv_point_precise_t s_hour_pts[2], s_min_pts[2];
+static int s_view = -1, s_last_minute = -1;
+
+/* Versatz je Minute: Spirale um die Mitte (goldener Winkel), kehrt nach einer Stunde zurück */
+static void pixel_shift(int minute_index, int32_t *dx, int32_t *dy)
+{
+    int k = minute_index % 60;
+    float a = k * 137.5f * (float)M_PI / 180;
+    float r = SHIFT_MAX * sqrtf((float)(k % 12 + 1) / 12);
+    *dx = (int32_t)lroundf(r * cosf(a));
+    *dy = (int32_t)lroundf(r * sinf(a));
+}
+
+static lv_obj_t *hand(lv_obj_t *parent, lv_point_precise_t *pts, int32_t width)
+{
+    lv_obj_t *l = lv_line_create(parent);
+    lv_line_set_points_mutable(l, pts, 2);
+    lv_obj_set_style_line_width(l, width, 0);
+    lv_obj_set_style_line_color(l, INK, 0);
+    lv_obj_set_style_line_rounded(l, true, 0);
+    return l;
+}
+
+static lv_obj_t *circle(lv_obj_t *parent, int32_t r, lv_color_t c)
+{
+    lv_obj_t *o = ui_plain(parent);
+    lv_obj_set_size(o, 2 * r, 2 * r);
+    lv_obj_set_pos(o, UI_R - r, UI_R - r);
+    lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(o, c, 0);
+    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+    return o;
+}
+
+void scr_standby_create(lv_obj_t *parent)
+{
+    s_root = ui_plain(parent);
+    lv_obj_set_size(s_root, UI_D, UI_D);
+    lv_obj_set_style_bg_color(s_root, UI_COL_BLACK, 0);
+    lv_obj_set_style_bg_opa(s_root, LV_OPA_COVER, 0);
+    s_face = ui_plain(s_root);
+    lv_obj_set_size(s_face, UI_D, UI_D);
+
+    /* digital: Ziffern in festen Zellen, damit beim Wechsel nichts springt */
+    for (int i = 0; i < 5; i++) {
+        s_digits[i] = ui_label(s_face, 104, UI_FONT_LIGHT, i == 2 ? SOFT : INK);
+        lv_label_set_long_mode(s_digits[i], LV_LABEL_LONG_MODE_CLIP);
+    }
+    s_date = ui_label(s_face, 19, UI_FONT_REGULAR, SOFT);
+    ui_label_center(s_date, UI_R + 62, 42, false);
+    s_batt = ui_label(s_face, 17, UI_FONT_REGULAR, SOFT);
+    lv_obj_set_hidden(s_batt, true);
+
+    /* analog: Minutenstriche, Zeiger, Nabe */
+    s_analog = ui_plain(s_face);
+    lv_obj_set_size(s_analog, UI_D, UI_D);
+    for (int i = 0; i < 60; i++) {
+        float a = (i * 6 - 90) * (float)M_PI / 180;
+        if (i % 5 == 0) {
+            lv_point_precise_t *pts = lv_malloc(2 * sizeof *pts);
+            pts[0] = (lv_point_precise_t){UI_R + (UI_R - 58) * cosf(a), UI_R + (UI_R - 58) * sinf(a)};
+            pts[1] = (lv_point_precise_t){UI_R + (UI_R - 40) * cosf(a), UI_R + (UI_R - 40) * sinf(a)};
+            s_ticks[i] = lv_line_create(s_analog);
+            lv_line_set_points(s_ticks[i], pts, 2); /* Punkte bleiben für die ganze Laufzeit */
+            lv_obj_set_style_line_width(s_ticks[i], 3, 0);
+            lv_obj_set_style_line_color(s_ticks[i], i % 15 == 0 ? INK : SOFT, 0);
+        } else {
+            s_ticks[i] = ui_plain(s_analog);
+            lv_obj_set_size(s_ticks[i], 2, 2);
+            lv_obj_set_style_radius(s_ticks[i], 1, 0);
+            lv_obj_set_style_bg_color(s_ticks[i], lv_color_make(70, 70, 76), 0);
+            lv_obj_set_style_bg_opa(s_ticks[i], LV_OPA_COVER, 0);
+            lv_obj_set_pos(s_ticks[i], UI_R + (int32_t)lroundf((UI_R - 42) * cosf(a)) - 1,
+                           UI_R + (int32_t)lroundf((UI_R - 42) * sinf(a)) - 1);
+        }
+    }
+    s_day = ui_label(s_analog, 18, UI_FONT_REGULAR, SOFT);
+    ui_label_center(s_day, UI_R + 92, 42, false);
+    s_hour = hand(s_analog, s_hour_pts, 7);
+    s_min = hand(s_analog, s_min_pts, 4);
+    s_hub = circle(s_analog, 7, INK);
+    s_hub_hole = circle(s_analog, 3, UI_COL_BLACK);
+    s_caption[0] = ui_label(s_root, 15, UI_FONT_SEMIBOLD, UI_COL_GREY);
+    s_caption[1] = ui_label(s_root, 14, UI_FONT_REGULAR, lv_color_make(110, 110, 116));
+    lv_obj_set_hidden(s_caption[0], true);
+    lv_obj_set_hidden(s_caption[1], true);
+    lv_obj_set_hidden(s_root, true);
+}
+
+void scr_standby_preview(const char *line)
+{
+    for (int i = 0; i < 2; i++) lv_obj_set_hidden(s_caption[i], line == NULL);
+    if (!line) return;
+    ui_text(s_caption[0], line);
+    ui_label_center(s_caption[0], UI_D - 118, 40, false); /* über den Strichen bei 5 und 7 Uhr */
+    ui_text(s_caption[1], TR("Vorschau · Tippen beendet"));
+    ui_label_center(s_caption[1], UI_D - 96, 40, false);
+}
+
+static void set_hand(lv_obj_t *l, lv_point_precise_t *pts, float deg, float length)
+{
+    float a = (deg - 90) * (float)M_PI / 180;
+    pts[0] = (lv_point_precise_t){UI_R - 18 * cosf(a), UI_R - 18 * sinf(a)};
+    pts[1] = (lv_point_precise_t){UI_R + length * cosf(a), UI_R + length * sinf(a)};
+    lv_line_set_points_mutable(l, pts, 2);
+}
+
+static void draw(void)
+{
+    time_t t = time(NULL);
+    struct tm tm;
+    localtime_r(&t, &tm);
+    s_last_minute = tm.tm_hour * 60 + tm.tm_min;
+    int32_t dx, dy;
+    pixel_shift(s_last_minute, &dx, &dy);
+    lv_obj_set_pos(s_face, dx, dy);
+    char buf[48];
+    bool analog = s_view == STANDBY_ANALOG;
+    bool valid = tm.tm_year >= 120; /* vor 2020: Uhr noch nicht gestellt (Gerät ohne Zeitabgleich) */
+    lv_obj_set_hidden(s_analog, !analog);
+    for (int i = 0; i < 5; i++) lv_obj_set_hidden(s_digits[i], analog);
+    lv_obj_set_hidden(s_date, analog);
+    /* Akku: digital unter dem Datum, analog über der Nabe (gegenüber dem Wochentag) */
+    ui_battery_t b;
+    bool batt = ui_battery_last(&b) && b.present;
+    lv_obj_set_hidden(s_batt, !batt);
+    if (batt) {
+        if (b.charging) snprintf(buf, sizeof buf, TR("%d %% · lädt"), b.percent);
+        else snprintf(buf, sizeof buf, "%d %%", b.percent);
+        ui_text(s_batt, buf);
+        ui_label_center(s_batt, analog ? UI_R - 104 : UI_R + 94, 42, false);
+    }
+    if (analog) {
+        lv_obj_set_hidden(s_hour, !valid);
+        lv_obj_set_hidden(s_min, !valid);
+        lv_obj_set_hidden(s_day, !valid);
+        set_hand(s_hour, s_hour_pts, (float)(tm.tm_hour % 12) * 30 + tm.tm_min * 0.5f, 110);
+        set_hand(s_min, s_min_pts, (float)tm.tm_min * 6, 168);
+        snprintf(buf, sizeof buf, TR("%s %d."), TR(WEEKDAYS[tm.tm_wday]), tm.tm_mday);
+        lv_label_set_text(s_day, buf);
+        return;
+    }
+    if (valid) snprintf(buf, sizeof buf, "%02d:%02d", tm.tm_hour, tm.tm_min);
+    else snprintf(buf, sizeof buf, "--:--");
+    /* feste Zellen: breiteste Ziffer bestimmt die Zellbreite, der Doppelpunkt ist schmaler */
+    const lv_font_t *f = ui_font(104, UI_FONT_LIGHT);
+    int32_t cell = 0;
+    for (char c = '0'; c <= '9'; c++) {
+        int32_t w = lv_font_get_glyph_width(f, (uint32_t)c, 0);
+        if (w > cell) cell = w;
+    }
+    int32_t colon = lv_font_get_glyph_width(f, ':', 0) * 8 / 10, total = 4 * cell + colon, x = UI_R - total / 2;
+    int32_t h = lv_font_get_line_height(f);
+    for (int i = 0; i < 5; i++) {
+        char s[2] = {buf[i], 0};
+        int32_t w = i == 2 ? colon : cell;
+        lv_label_set_text(s_digits[i], s);
+        lv_obj_set_width(s_digits[i], w + 20);
+        lv_obj_set_pos(s_digits[i], x - 10, UI_R - 8 - h / 2);
+        x += w;
+    }
+    snprintf(buf, sizeof buf, TR("%s %d. %s"), TR(WEEKDAYS[tm.tm_wday]), tm.tm_mday, TR(MONTHS[tm.tm_mon]));
+    lv_label_set_text(s_date, valid ? buf : "");
+}
+
+void scr_standby_show(int view, bool fade)
+{
+    (void)fade;
+    s_view = view;
+    if (view < 0 || view == STANDBY_OFF) {
+        lv_obj_set_hidden(s_face, true);
+        lv_obj_set_hidden(s_root, view < 0);
+        return;
+    }
+    lv_obj_set_hidden(s_root, false);
+    lv_obj_set_hidden(s_face, false);
+    lv_obj_move_foreground(s_root);
+    draw();
+}
+
+void scr_standby_tick(uint32_t now)
+{
+    (void)now;
+    if (s_view != STANDBY_ANALOG && s_view != STANDBY_DIGITAL) return;
+    time_t t = time(NULL);
+    struct tm tm;
+    localtime_r(&t, &tm);
+    if (tm.tm_hour * 60 + tm.tm_min != s_last_minute) draw(); /* einmal pro Minute */
+}

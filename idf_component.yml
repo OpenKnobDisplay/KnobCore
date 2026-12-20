@@ -1,0 +1,7 @@
+# Abhängigkeiten von KnobCore aus der ESP-Komponenten-Registry (components.espressif.com).
+dependencies:
+  idf: ">=6.1"
+  # LVGL: derselbe Stand wie im PC-Simulator (sim/CMakeLists.txt)
+  lvgl/lvgl:
+    version: "9.6.*"
+    public: true

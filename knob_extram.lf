@@ -1,0 +1,35 @@
+# Linker-Fragment: statische Variablen der Oberfläche von KnobCore (ui/) ins PSRAM.
+#
+# Im internen RAM (rund 500 KB, davon viel für System und DMA) ist dafür kein Platz. Der .bss-Abschnitt
+# (mit 0 vorbelegte Variablen) dieser Dateien kommt deshalb ins PSRAM (32 MB). Plattform, WLAN-Einrichtung
+# und Sprachen bleiben intern. Eine App legt ihre eigenen Bibliotheken mit einem eigenen Fragment dorthin
+# (SoKnob: main/sk_extram.lf). Voraussetzung: CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y.
+# Neue Datei in ui/: hier eintragen.
+
+[scheme:knob_bss_extram]
+entries:
+  bss -> extern_ram
+  common -> extern_ram
+
+[mapping:knobcore_ui_extram]
+archive: libknobcore.a
+entries:
+  scr_actions (knob_bss_extram)
+  scr_opts (knob_bss_extram)
+  scr_standby (knob_bss_extram)
+  scr_wifi (knob_bss_extram)
+  ui_app (knob_bss_extram)
+  ui_battery (knob_bss_extram)
+  ui_button (knob_bss_extram)
+  ui_cube (knob_bss_extram)
+  ui_debug (knob_bss_extram)
+  ui_gesture (knob_bss_extram)
+  ui_glass (knob_bss_extram)
+  ui_glassproc (knob_bss_extram)
+  ui_icons (knob_bss_extram)
+  ui_imgproc (knob_bss_extram)
+  ui_lists (knob_bss_extram)
+  ui_script (knob_bss_extram)
+  ui_settings (knob_bss_extram)
+  ui_theme (knob_bss_extram)
+  ui_widgets (knob_bss_extram)

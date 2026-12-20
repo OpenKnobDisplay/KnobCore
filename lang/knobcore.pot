@@ -1,0 +1,544 @@
+# Sprachdatei. Übersetzungen in msgstr eintragen; leer = deutscher Text.
+# Platzhalter wie %d und %s unverändert und in gleicher Reihenfolge übernehmen.
+msgid ""
+msgstr ""
+"Project-Id-Version: KnobCore\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: \n"
+"X-Language-Name: \n"
+
+#: ui/scr_opts.c
+msgid "%d %%"
+msgstr ""
+
+#: ui/scr_opts.c ui/scr_standby.c
+msgid "%d %% · lädt"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "%d %% · USB"
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "%s %d."
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "%s %d. %s"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "%s bereit"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "1 min"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "10 min"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "10 s"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "15 min"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "2 min"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "30 min"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "30 s"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "3D-Würfel"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "5 min"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "60 min"
+msgstr ""
+
+#: ui/scr_wifi.c
+msgid "Abbrechen"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Akku"
+msgstr ""
+
+#: ui/ui_app.c
+msgid "Akku fast leer"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Akku zu leer: erst laden oder USB anstecken"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Aktuell"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Akzentfarbe"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Alles löschen"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "An"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Anheben weckt"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Antippen, dann drehen"
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "Apr."
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "Aug."
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Aus"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Aus Cover"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Ausrichtung"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Ausrichtung bleibt"
+msgstr ""
+
+#: ui/ui_app.c
+msgid "Ausschalten"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Ausschalten (Akku)"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Autodimmen"
+msgstr ""
+
+#: ui/ui_debug.c
+msgid "Bilder/s"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Bitte warten"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Blau"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Boost"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Debug"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Design"
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "Dez."
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Dezent"
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "Di."
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Display aus"
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "Do."
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Drehen · Tippen beendet"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Drehmodus"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Dynamisch"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Einrichtung"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Erneut tippen löscht alles"
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "Feb."
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Fehler"
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "Fr."
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Gelb"
+msgstr ""
+
+#: ui/ui_app.c
+msgid "Gerät"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Getrennt"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Glas"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Glaseffekt"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Groß"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Grün"
+msgstr ""
+
+#: ui/scr_wifi.c
+msgid "Handy verbunden – Seite öffnet sich"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Helligkeit"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Helligkeit (Akku)"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Helligkeit (USB)"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Helligkeit Uhr"
+msgstr ""
+
+#: ui/scr_wifi.c
+msgid "Hotspot wird geöffnet …"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Im Schlafmodus"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Im Schlafmodus (Akku)"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Im Schlafmodus (USB)"
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "Jan."
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "Juli"
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "Juni"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Kein Akku"
+msgstr ""
+
+#: ui/scr_wifi.c
+msgid "Keine Adresse vom Router"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Keine Update-Adresse"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Klassisch"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Kräftig"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Lädt %d %%"
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "Mai"
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "Mi."
+msgstr ""
+
+#: ui/scr_wifi.c
+msgid "Mit dem Handy scannen"
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "Mo."
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "März"
+msgstr ""
+
+#: ui/scr_wifi.c
+msgid "Netz nicht gefunden"
+msgstr ""
+
+#: ui/ui_app.c
+msgid "Neu starten"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Neustart gleich …"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Neustart …"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Nicht ausschalten"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Nie"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Normal"
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "Nov."
+msgstr ""
+
+#: ui/scr_opts.c ui/ui_app.c
+msgid "Nur am Gerät"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Nur Anzeige"
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "Okt."
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Orange"
+msgstr ""
+
+#: ui/scr_wifi.c
+msgid "Passwort falsch?"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Pink"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Rot"
+msgstr ""
+
+#: ui/scr_wifi.c
+msgid "Router antwortet nicht"
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "Sa."
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Schieben"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Schlafmodus"
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "Sep."
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Simulator"
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "So."
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Sprache"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Suche …"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Suchen"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Textgröße"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Tippen installiert"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Tippen richtet ein"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Tippen schaltet um"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Tippen sucht"
+msgstr ""
+
+#: ui/scr_actions.c
+msgid "Tippen wählt · Wischen schließt"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Tippen, dann bestätigen"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Uhr analog"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Uhr digital"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Update"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Update %s verfügbar"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "USB 1 Uhr"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "USB 10 Uhr"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "USB 4 Uhr"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "USB 7 Uhr"
+msgstr ""
+
+#: ui/scr_wifi.c
+msgid "Verbinde mit „%s“ …"
+msgstr ""
+
+#: ui/scr_opts.c ui/scr_wifi.c
+msgid "Verbunden"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Version"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Violett"
+msgstr ""
+
+#: ui/scr_standby.c
+msgid "Vorschau · Tippen beendet"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Wechsel ↑↓"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Werkseinstellungen"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Wirklich?"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "WLAN"
+msgstr ""
+
+#: ui/scr_wifi.c
+msgid "WLAN einrichten"
+msgstr ""

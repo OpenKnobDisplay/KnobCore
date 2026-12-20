@@ -1,0 +1,31 @@
+# Abhängigkeiten des Boards aus der ESP-Komponenten-Registry (components.espressif.com).
+# idf.py lädt sie beim Bauen nach managed_components/ und hält die genauen Stände in
+# dependencies.lock des Projekts fest.
+dependencies:
+  idf: ">=6.1"
+  lvgl/lvgl:
+    version: "9.6.*"
+    public: true
+  # Board Manager: erzeugt aus der Board-Beschreibung von Waveshare die Pin- und Gerätetabellen
+  espressif/esp_board_manager:
+    version: "0.7.4"
+    public: true
+  # Board-Beschreibung esp32_p4_knob_touch_amoled_1_75 (ab 0.1.5)
+  waveshare/waveshare_boards: ">=0.1.5"
+  espressif/esp_codec_dev:
+    version: "2.0.0-beta5"
+    public: true
+  # Treiber für das AMOLED (CO5300) und den Touch-Controller (CST9217)
+  espressif/esp_lcd_co5300: "2.0.2"
+  waveshare/esp_lcd_touch_cst9217: "2.0.0"
+  # Bindeglied LVGL ↔ Display/Touch: eigener LVGL-Task, Sperre, Schutz gegen Tearing
+  espressif/esp_lvgl_adapter:
+    version: "0.7.3"
+    public: true
+  # WLAN über den Funk-Coprozessor (SDIO). Stellt dieselbe esp_wifi-API bereit wie ein Chip mit
+  # eingebautem WLAN; der P4 selbst hat keins.
+  # Eigene Kopie (firmware/components/esp-extconn, Apache-2.0) mit Neustart des Coprozessors ohne Neustart des
+  # Geräts (esp_extconn_power_off/esp_extconn_restart), damit er im Standby ganz aus sein kann.
+  espressif/esp-extconn:
+    version: "0.4.0"
+    override_path: "../../../esp-extconn"

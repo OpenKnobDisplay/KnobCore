@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: 2026 SoKnob contributors
+     SPDX-License-Identifier: Apache-2.0
+     Einrichtungsseite (WLAN). Wird beim Bauen eingebettet (sk_setup_page) und vom Gerät im eigenen
+     Hotspot ausgeliefert. Keine Inhalte aus dem Internet: Das Handy hat währenddessen keins.
+     Netznamen kommen von fremden Geräten in der Nähe: nur als Text einsetzen (textContent).
+     Bewegung (Nebel, Glanz, Einblenden) rechnet allein der Browser des Handys: animiert werden nur
+     transform und opacity, die die Grafikeinheit verschiebt, ohne neu zu zeichnen. Das Gerät liefert
+     die Seite nur einmal aus. „Bewegung reduzieren“ im Handy schaltet alles ab.
+     Sprache: Deutsch, wenn das Handy Deutsch bevorzugt, sonst Englisch. Feste Texte tragen data-t,
+     die Übersetzungen stehen unten in TEXT. -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>SoKnob einrichten</title>
+<style>
+@font-face { font-family: Inter; font-weight: 400; src: url(/inter-regular.ttf) format("truetype"); }
+@font-face { font-family: Inter; font-weight: 600; src: url(/inter-semibold.ttf) format("truetype"); }
+:root {
+  --bg: #080910; --ink: #f5f5f7; --soft: #a0a0a8; --dim: #5c5c62;
+  --accent: #34d399; --error: #ff8c8c;
+  --glass: rgba(255,255,255,.07); --edge: rgba(255,255,255,.13);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* Grund nur am html: ein Hintergrund am body läge über dem Nebel (z-index -1) */
+html { background: var(--bg); }
+html, body { margin: 0; min-height: 100%; color: var(--ink);
+  font: 400 16px/1.4 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+/* Nebel wie im Glas-Design, in zwei Ebenen, die langsam gegeneinander treiben. Weichgezeichnet wird
+   jede Ebene einmal; danach verschiebt der Browser nur noch fertige Bilder (transform). */
+body::before, body::after { content: ""; position: fixed; inset: -30%; z-index: -2; pointer-events: none;
+  filter: blur(64px); will-change: transform; }
+body::before { opacity: .55; animation: drift-a 38s ease-in-out infinite alternate;
+  background:
+    radial-gradient(circle at 30% 40%, #34d399 0, transparent 17%),
+    radial-gradient(circle at 72% 32%, #3c50fa 0, transparent 18%); }
+body::after { opacity: .45; animation: drift-b 54s ease-in-out infinite alternate;
+  background:
+    radial-gradient(circle at 64% 70%, #aa3cdc 0, transparent 16%),
+    radial-gradient(circle at 24% 76%, #0e7490 0, transparent 15%); }
+@keyframes drift-a { to { transform: translate3d(7%, -5%, 0) rotate(9deg) scale(1.1); } }
+@keyframes drift-b { to { transform: translate3d(-8%, 6%, 0) rotate(-12deg) scale(1.14); opacity: .6; } }
+/* feines Korn gegen Farbstufen im Verlauf (wie Fotopapier); einmal gezeichnet, steht still */
+.grain { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .07;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+main { max-width: 440px; margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) 20px 40px; }
+header { position: relative; text-align: center; margin-bottom: 26px; }
+/* Lichthof hinter dem Knopf, atmet langsam (nur Deckkraft und Größe) */
+header::before { content: ""; position: absolute; left: 50%; top: 56px; width: 220px; height: 220px;
+  margin: -110px 0 0 -110px; border-radius: 50%; z-index: -1; pointer-events: none;
+  background: radial-gradient(circle, rgba(255,255,255,.16), transparent 62%);
+  animation: breathe 7s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .45; transform: scale(.88); } }
+.logo { width: 112px; height: 112px; display: block; margin: 0 auto 12px;
+  filter: drop-shadow(0 8px 24px rgba(0,0,0,.5)); }
+.knob { fill: rgba(255,255,255,.09); stroke: var(--edge); }
+.track { fill: none; stroke: rgba(255,255,255,.14); stroke-width: 6; stroke-linecap: round; }
+.arc { fill: none; stroke: var(--ink); stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset .9s ease; }
+.ok .arc { stroke: var(--accent); }
+.busy .arc { animation: spin 1.4s linear infinite; transform-origin: 56px 56px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.mark { font-size: 30px; letter-spacing: -.01em; font-weight: 400;
+  background: linear-gradient(180deg, #fff 30%, #a9adbb); -webkit-background-clip: text; background-clip: text;
+  color: transparent; }
+.mark b { font-weight: 600; }
+.device { color: var(--soft); font-size: 14px; margin-top: 2px; }
+/* Glaskarte: heller oben, Lichtkante an der Oberseite, weicher Schatten darunter */
+.card { border: 1px solid rgba(255,255,255,.09); border-radius: 26px; padding: 8px;
+  background: linear-gradient(165deg, rgba(255,255,255,.11), rgba(255,255,255,.035) 60%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 30px 60px -28px rgba(0,0,0,.75);
+  -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%); }
+/* Ansicht wechselt: weich hochgleiten */
+.view:not([hidden]) { animation: rise .55s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+h2 { font-size: 15px; font-weight: 600; color: var(--soft); margin: 4px 14px 10px; }
+.row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 0 14px;
+  border: 0; border-radius: 16px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.row:active, .row:focus-visible { background: rgba(255,255,255,.08); outline: none; }
+.row .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row svg { flex: none; }
+.other { color: var(--soft); }
+.empty { color: var(--soft); padding: 16px 14px; }
+label { display: block; font-size: 14px; color: var(--soft); margin: 14px 14px 6px; }
+.field { display: flex; align-items: center; margin: 0 6px; background: rgba(0,0,0,.28);
+  border: 1px solid var(--edge); border-radius: 16px; }
+.field:focus-within { border-color: var(--accent); }
+input { flex: 1; min-width: 0; height: 52px; padding: 0 14px; border: 0; background: none; color: var(--ink);
+  font: inherit; outline: none; }
+.eye { border: 0; background: none; color: var(--soft); padding: 0 14px; height: 52px; cursor: pointer; }
+.btn { position: relative; overflow: hidden; display: block; width: calc(100% - 12px); height: 54px;
+  margin: 16px 6px 6px; border: 0; border-radius: 27px; color: #052219; letter-spacing: .01em;
+  font: 600 17px Inter, system-ui, sans-serif; cursor: pointer;
+  background: linear-gradient(135deg, #6ee7c8, var(--accent) 45%, #0fa27a);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 12px 30px -12px rgba(52,211,153,.7);
+  transition: transform .15s ease; }
+.btn:active { transform: scale(.98); }
+/* Glanz, der alle paar Sekunden über den Knopf läuft */
+.btn:not(.ghost):not(:disabled)::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.42) 50%, transparent 65%);
+  transform: translateX(-100%); animation: sheen 6s ease-in-out 1.2s infinite; }
+@keyframes sheen { 0% { transform: translateX(-100%); } 25%, 100% { transform: translateX(100%); } }
+.btn:disabled { opacity: .5; }
+.btn.ghost { background: none; box-shadow: none; color: var(--soft); border: 1px solid var(--edge); }
+.msg { margin: 12px 14px 4px; font-size: 15px; }
+.msg.err { color: var(--error); }
+.center { text-align: center; padding: 22px 14px; }
+.big { font-size: 20px; font-weight: 600; margin-bottom: 6px; }
+.hint { color: var(--soft); font-size: 14px; }
+footer { color: var(--dim); font-size: 13px; text-align: center; margin-top: 22px; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<main>
+  <header>
+    <!-- Drehknopf wie im Startbild: Bogen über 270°, unten offen -->
+    <svg class="logo" id="logo" viewBox="0 0 112 112" aria-hidden="true">
+      <circle class="knob" cx="56" cy="56" r="40"/>
+      <path class="track" d="M 30.9 81.1 A 35.5 35.5 0 1 1 81.1 81.1"/>
+      <path class="arc" id="arc" d="M 30.9 81.1 A 35.5 35.5 0 1 1 81.1 81.1" pathLength="100"
+            stroke-dasharray="100" stroke-dashoffset="62"/>
+    </svg>
+    <div class="mark"><b>So</b>Knob</div>
+    <div class="device" id="device"></div>
+  </header>
+
+  <!-- 1: Netz wählen -->
+  <section class="view card" id="v-list">
+    <h2 data-t="choose">WLAN wählen</h2>
+    <div id="nets"><div class="empty" data-t="scanning">Suche Netzwerke …</div></div>
+    <button class="row other" id="other" type="button" data-t="other">Anderes Netzwerk …</button>
+    <button class="btn ghost" id="rescan" type="button" data-t="rescan">Erneut suchen</button>
+  </section>
+
+  <!-- 2: Passwort -->
+  <form class="view card" id="v-pass" hidden autocomplete="off">
+    <h2 id="pass-title" data-t="password">Passwort</h2>
+    <div id="ssid-box" hidden>
+      <label for="ssid" data-t="ssid">Name des Netzwerks</label>
+      <div class="field"><input id="ssid" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
+    </div>
+    <div id="pass-box">
+      <label for="pass" data-t="password">Passwort</label>
+      <div class="field">
+        <input id="pass" type="password" maxlength="64" autocomplete="off" autocapitalize="none"
+               autocorrect="off" spellcheck="false">
+        <button class="eye" id="eye" type="button" aria-label="Passwort zeigen" data-t="show">Zeigen</button>
+      </div>
+    </div>
+    <div class="msg err" id="pass-err" hidden></div>
+    <button class="btn" id="go" type="submit" data-t="connect">Verbinden</button>
+    <button class="btn ghost" id="back" type="button" data-t="back">Zurück</button>
+  </form>
+
+  <!-- 3: Verbinden -->
+  <section class="view card" id="v-wait" hidden>
+    <div class="center">
+      <div class="big" data-t="connecting">Verbinde …</div>
+      <div class="hint" id="wait-name"></div>
+      <p class="hint" data-t="wait_hint">Das Handy kann dabei kurz die Verbindung zum Gerät verlieren. Das
+        Ergebnis steht auch am Display.</p>
+    </div>
+  </section>
+
+  <!-- 4: Fertig -->
+  <section class="view card" id="v-done" hidden>
+    <div class="center">
+      <div class="big" data-t="connected">Verbunden</div>
+      <div class="hint" id="done-name"></div>
+      <div class="hint" id="done-link" hidden></div>
+      <p class="hint" data-t="done_hint">Der Einrichtungs-Hotspot schließt gleich. Das Handy wechselt dann
+        zurück in dein WLAN; diese Seite kann geschlossen werden.</p>
+    </div>
+  </section>
+
+  <footer data-t="footer">SoKnob funkt nur im 2,4-GHz-Band. Das Passwort bleibt im Gerät.</footer>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const LANG = (navigator.languages && navigator.languages[0] || navigator.language || "")
+  .toLowerCase().startsWith("de") ? "de" : "en";
+const TEXTS = {
+  de: {
+    choose: "WLAN wählen", scanning: "Suche Netzwerke …", other: "Anderes Netzwerk …", rescan: "Erneut suchen",
+    password: "Passwort", ssid: "Name des Netzwerks", show: "Zeigen", hide: "Verbergen", show_label: "Passwort zeigen",
+    connect: "Verbinden", back: "Zurück", connecting: "Verbinde …",
+    wait_hint: "Das Handy kann dabei kurz die Verbindung zum Gerät verlieren. Das Ergebnis steht auch am Display.",
+    connected: "Verbunden",
+    done_hint: "Der Einrichtungs-Hotspot schließt gleich. Das Handy wechselt dann zurück in dein WLAN; diese Seite kann geschlossen werden.",
+    footer: "SoKnob funkt nur im 2,4-GHz-Band. Das Passwort bleibt im Gerät.",
+    title: "SoKnob einrichten", other_title: "Anderes Netzwerk", none: "Keine Netzwerke gefunden.",
+    ip: "IP-Adresse", signal: "Signal",
+    ssid_empty: "Bitte den Namen des Netzwerks eingeben.",
+    ssid_long: "Der Name ist zu lang (höchstens 32 Bytes).",
+    pass_short: "Das Passwort hat mindestens 8 Zeichen.",
+    pass_long: "Das Passwort ist zu lang (höchstens 63 Zeichen).",
+    pass_hex: "Ein 64-stelliger Schlüssel darf nur 0–9 und a–f enthalten.",
+    pass_chars: "Das Passwort enthält ungültige Zeichen.",
+    too_long: "Die Eingabe ist zu lang.",
+    busy: "Das Gerät ist gerade beschäftigt. Bitte gleich noch einmal.",
+    not_found: "Netzwerk nicht gefunden. Ist der Router in Reichweite und sendet er im 2,4-GHz-Band?",
+    auth: "Anmeldung abgelehnt – ist das Passwort richtig?",
+    timeout: "Der Router antwortet nicht. Bitte noch einmal versuchen.",
+    no_ip: "Verbunden, aber der Router vergibt keine Adresse.",
+    net: "Keine Verbindung zum Gerät. Ist das Handy noch im SoKnob-Hotspot?",
+  },
+  en: {
+    choose: "Choose Wi-Fi", scanning: "Searching for networks …", other: "Other network …", rescan: "Search again",
+    password: "Password", ssid: "Network name", show: "Show", hide: "Hide", show_label: "Show password",
+    connect: "Connect", back: "Back", connecting: "Connecting …",
+    wait_hint: "Your phone may briefly lose the connection to the device. The result is also shown on the display.",
+    connected: "Connected",
+    done_hint: "The setup hotspot will close shortly. Your phone will then switch back to your Wi-Fi; you can close this page.",
+    footer: "SoKnob only uses the 2.4 GHz band. The password stays on the device.",
+    title: "Set up SoKnob", other_title: "Other network", none: "No networks found.",
+    ip: "IP address", signal: "Signal",
+    ssid_empty: "Please enter the network name.",
+    ssid_long: "The name is too long (at most 32 bytes).",
+    pass_short: "The password needs at least 8 characters.",
+    pass_long: "The password is too long (at most 63 characters).",
+    pass_hex: "A 64-digit key may only contain 0–9 and a–f.",
+    pass_chars: "The password contains invalid characters.",
+    too_long: "The input is too long.",
+    busy: "The device is busy right now. Please try again in a moment.",
+    not_found: "Network not found. Is the router in range and does it transmit in the 2.4 GHz band?",
+    auth: "Login rejected – is the password correct?",
+    timeout: "The router is not responding. Please try again.",
+    no_ip: "Connected, but the router does not assign an address.",
+    net: "No connection to the device. Is your phone still on the SoKnob hotspot?",
+  },
+};
+const TEXT = TEXTS[LANG];
+document.documentElement.lang = LANG;
+document.title = TEXT.title;
+for (const el of document.querySelectorAll("[data-t]")) el.textContent = TEXT[el.dataset.t];
+$("eye").setAttribute("aria-label", TEXT.show_label);
+let chosen = null;       // { ssid, lock } oder null bei „Anderes Netzwerk“
+let pollTimer = 0, pollFails = 0;
+
+function show(id) {
+  for (const v of document.querySelectorAll(".view")) v.hidden = v.id !== id;
+  $("logo").classList.toggle("busy", id === "v-wait");
+  $("logo").classList.toggle("ok", id === "v-done");
+  $("arc").style.strokeDashoffset = id === "v-done" ? "25" : "62";
+}
+
+async function api(path, opt) {
+  // Nach 5 s aufgeben: beim Kanalwechsel bleiben Anfragen sonst lange hängen
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 5000);
+  try {
+    const r = await fetch(path, Object.assign({ cache: "no-store", signal: ctl.signal }, opt));
+    const data = await r.json().catch(() => ({}));
+    return { status: r.status, data };
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/* Erfolg zeigen: Netz, dazu Adresse im Heimnetz und Signalstärke, sobald das Gerät sie kennt.
+ * Liefert true, wenn die Adresse schon da ist. */
+function done(data) {
+  $("done-name").textContent = data.ssid || "";
+  const l = $("done-link");
+  if (data.ip) {
+    l.textContent = TEXT.ip + " " + data.ip + (data.rssi ? " · " + TEXT.signal + " " + data.rssi + " dBm" : "");
+  }
+  l.hidden = !data.ip;
+  show("v-done");
+  return !!data.ip;
+}
+
+/* Signalstärke als vier Balken, Schloss bei Netzen mit Passwort */
+function icons(rssi, lock) {
+  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("width", lock ? "44" : "24");
+  svg.setAttribute("height", "18");
+  const level = rssi >= -55 ? 4 : rssi >= -67 ? 3 : rssi >= -75 ? 2 : 1;
+  for (let i = 0; i < 4; i++) {
+    const r = document.createElementNS(ns, "rect");
+    const h = 5 + i * 4;
+    r.setAttribute("x", String(lock ? 20 + i * 6 : i * 6)); r.setAttribute("y", String(18 - h));
+    r.setAttribute("width", "4"); r.setAttribute("height", String(h)); r.setAttribute("rx", "1.5");
+    r.setAttribute("fill", i < level ? "#f5f5f7" : "rgba(255,255,255,.2)");
+    svg.appendChild(r);
+  }
+  if (lock) {
+    const p = document.createElementNS(ns, "path");
+    p.setAttribute("d", "M3 9h9v8H3z M5 9V6.5a2.5 2.5 0 0 1 5 0V9");
+    p.setAttribute("fill", "none"); p.setAttribute("stroke", "#a0a0a8"); p.setAttribute("stroke-width", "1.6");
+    svg.appendChild(p);
+  }
+  return svg;
+}
+
+async function scan() {
+  const box = $("nets");
+  box.replaceChildren(Object.assign(document.createElement("div"), { className: "empty", textContent: TEXT.scanning }));
+  $("rescan").disabled = true;
+  try {
+    // Die Suche wechselt den Funkkanal: das Handy verliert dabei kurz die Verbindung und die Anfrage
+    // bricht ab. Dann erneut fragen; ist die Suche fertig, liefert das Gerät die Liste sofort.
+    let data, until = Date.now() + 30000;
+    for (;;) {
+      try { ({ data } = await api("/api/scan")); break; }
+      catch (e) {
+        if (Date.now() > until) throw e;
+        await new Promise(r => setTimeout(r, 1500));
+      }
+    }
+    box.replaceChildren();
+    if (!Array.isArray(data) || !data.length) {
+      box.appendChild(Object.assign(document.createElement("div"), { className: "empty", textContent: TEXT.none }));
+    }
+    for (const n of Array.isArray(data) ? data : []) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "row";
+      const name = document.createElement("span");
+      name.className = "name"; name.textContent = n.ssid;   // nie innerHTML: Namen sind fremde Eingaben
+      b.append(name, icons(n.rssi, n.lock));
+      b.addEventListener("click", () => pick({ ssid: n.ssid, lock: n.lock }));
+      box.appendChild(b);
+    }
+  } catch (e) {
+    box.replaceChildren(Object.assign(document.createElement("div"), { className: "empty", textContent: TEXT.net }));
+  }
+  $("rescan").disabled = false;
+}
+
+function pick(net) {
+  chosen = net;
+  $("ssid-box").hidden = !!net;
+  $("pass-box").hidden = !!net && !net.lock;
+  $("pass-title").textContent = net ? net.ssid : TEXT.other_title;
+  $("pass").value = "";
+  $("pass-err").hidden = true;
+  show("v-pass");
+  (net ? (net.lock ? $("pass") : $("go")) : $("ssid")).focus();
+}
+
+function fail(code) {
+  const e = $("pass-err");
+  e.textContent = TEXT[code] || TEXT.timeout;
+  e.hidden = false;
+}
+
+async function submit(ev) {
+  ev.preventDefault();
+  const ssid = chosen ? chosen.ssid : $("ssid").value;
+  const pass = $("pass-box").hidden ? "" : $("pass").value;
+  $("go").disabled = true;
+  try {
+    const { status, data } = await api("/api/connect", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ ssid, pass }).toString(),
+    });
+    if (status === 202) {
+      $("pass").value = "";            // Passwort nicht länger als nötig in der Seite halten
+      $("wait-name").textContent = ssid;
+      show("v-wait");
+      startPoll();
+    } else {
+      fail(data.error);
+    }
+  } catch (e) {
+    fail("net");
+  }
+  $("go").disabled = false;
+}
+
+function startPoll() {
+  clearTimeout(pollTimer);
+  pollFails = 0;
+  let doneTries = 0;
+  const tick = async () => {
+    try {
+      const { data } = await api("/api/status");
+      pollFails = 0;
+      if (data.state === "done" || data.state === "connected") {
+        // Adresse fehlt noch (kommt kurz nach dem Verbinden): ein paarmal nachfragen
+        if (done(data) || ++doneTries >= 5) return;
+        pollTimer = setTimeout(tick, 1000);
+        return;
+      }
+      if (data.state === "setup") {          // Ausprobieren gescheitert: zurück zum Passwort
+        show("v-pass");
+        fail(data.error);
+        return;
+      }
+    } catch (e) {
+      // Während des Kanalwechsels ist das Gerät kurz nicht erreichbar: weiter fragen
+      if (doneTries) return;               // Erfolg steht schon da, Hotspot ist zu
+      if (++pollFails === 25) { show("v-pass"); fail("net"); return; }
+    }
+    pollTimer = setTimeout(tick, 1000);
+  };
+  pollTimer = setTimeout(tick, 1000);
+}
+
+$("eye").addEventListener("click", () => {
+  const p = $("pass"), visible = p.type === "text";
+  p.type = visible ? "password" : "text";
+  $("eye").textContent = visible ? TEXT.show : TEXT.hide;
+});
+$("other").addEventListener("click", () => pick(null));
+$("back").addEventListener("click", () => { $("pass").value = ""; show("v-list"); });
+$("rescan").addEventListener("click", scan);
+$("v-pass").addEventListener("submit", submit);
+
+(async () => {
+  try {
+    const { data } = await api("/api/status");
+    $("device").textContent = data.device || "";
+    if (data.state === "testing") { $("wait-name").textContent = data.ssid || ""; show("v-wait"); startPoll(); return; }
+    if (data.state === "done") { if (!done(data)) startPoll(); return; }
+  } catch (e) { /* Seite trotzdem zeigen */ }
+  scan();
+})();
+</script>
+</body>
+</html>
