@@ -6,11 +6,12 @@
  *
  * Quelltext ist Deutsch: Jeder sichtbare Text steht im Code als TR("…") (sofort übersetzen) oder
  * N_("…") (nur markieren, z. B. in statischen Tabellen; übersetzt wird bei der Anzeige mit TR()).
- * Die Übersetzungen liegen als gettext-Dateien in firmware/lang/xx.po; beim Bauen erzeugt
- * tools/i18n.py daraus C-Tabellen (sk_lang_gen.c). Fehlt eine Übersetzung, bleibt der deutsche Text.
+ * Die Übersetzungen liegen als gettext-Dateien in zwei Katalogen: knobcore/lang/xx.po (Kern) und
+ * lang/xx.po der App (KNOB_APP_LANG_DIR). Beim Bauen führt tools/i18n.py beide je Sprache zu C-Tabellen
+ * zusammen (knob_lang_gen.c). Fehlt eine Übersetzung, bleibt der deutsche Text.
  *
- * Neue Sprache: lang/soknob.pot nach lang/xx.po kopieren, Kopf (Language, X-Language-Name) und
- * msgstr ausfüllen, neu bauen – mehr ist nicht nötig. Sprache 0 ist immer Deutsch.
+ * Neue Sprache: in beiden Katalogen die Vorlage (.pot) nach xx.po kopieren, Kopf (Language,
+ * X-Language-Name) und msgstr ausfüllen, neu bauen. Sprache 0 ist immer Deutsch.
  */
 #pragma once
 

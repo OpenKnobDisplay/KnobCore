@@ -10,7 +10,9 @@
 # Unter ESP-IDF eine einzige Komponente. Am PC (Simulator, Tests) einzelne Bibliotheken:
 # knob_base, knob_i18n, knob_setup und, wenn LVGL da ist, knob_ui.
 #
-# Übersetzungen: KNOB_LANG_PO nennt die .po-Dateien (Vorgabe: lang/*.po des Projekts, ../../lang).
+# Übersetzungen: der Kern bringt seinen Katalog mit (lang/*.po). Eine App gibt ihren eigenen Ordner in
+# KNOB_APP_LANG_DIR an (vor add_subdirectory bzw. vor project() im ESP-IDF-Projekt); beim Bauen werden
+# beide zu einer Tabelle je Sprache zusammengeführt (tools/i18n.py).
 
 include("${CMAKE_CURRENT_LIST_DIR}/embed.cmake")
 set(KC "${CMAKE_CURRENT_LIST_DIR}")
@@ -27,10 +29,12 @@ if(ESP_PLATFORM AND CMAKE_BUILD_EARLY_EXPANSION)
 endif()
 
 # --- Übersetzungen: tools/i18n.py erzeugt beim Bauen knob_lang_gen.c aus den .po-Dateien
-if(NOT KNOB_LANG_PO)
-  file(GLOB KNOB_LANG_PO CONFIGURE_DEPENDS "${KC}/../../lang/*.po")
+file(GLOB KNOB_LANG_PO CONFIGURE_DEPENDS "${KC}/lang/*.po")
+if(KNOB_APP_LANG_DIR)
+  file(GLOB KNOB_APP_PO CONFIGURE_DEPENDS "${KNOB_APP_LANG_DIR}/*.po")
+  list(APPEND KNOB_LANG_PO ${KNOB_APP_PO})
 endif()
-set(KNOB_I18N_TOOL "${KC}/../../tools/i18n.py")
+set(KNOB_I18N_TOOL "${KC}/tools/i18n.py")
 set(KNOB_I18N_GEN "${CMAKE_CURRENT_BINARY_DIR}/knob_lang_gen.c")
 if(NOT Python3_EXECUTABLE)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)

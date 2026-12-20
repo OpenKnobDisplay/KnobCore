@@ -4,7 +4,7 @@
 /**
  * sk_i18n.c – Nachschlagen in den Sprachpaketen.
  *
- * Die Pakete erzeugt tools/i18n.py beim Bauen aus lang/xx.po (sk_lang_gen.c). Beim Umschalten wird
+ * Die Pakete erzeugt tools/i18n.py beim Bauen aus den Katalogen von Kern und App (knob_lang_gen.c). Beim Umschalten wird
  * einmal ein sortierter Index gebaut; danach kostet TR() eine binäre Suche (bei ~200 Einträgen
  * höchstens 8 Vergleiche).
  */
