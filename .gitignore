@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+.vscode
+
+# Lokal, nicht im Repo (Regeln für Claude, Stand, Plan, Notizen, Zugangsdaten)
+/CLAUDE.md
+/STATUS.md
+/PLAN.md
+/Notes/
+.mcp.json
+.venv
+
+# Bauen (ESP-IDF, CMake)
+build/
+managed_components/
+sdkconfig
+sdkconfig.old
