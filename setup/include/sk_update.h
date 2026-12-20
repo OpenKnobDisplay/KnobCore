@@ -4,7 +4,7 @@
 /**
  * sk_update.h – Updates über WLAN (OTA): die Logik ohne Netz, damit sie am PC testbar ist.
  *
- * Ablauf am Gerät (main/sk_ota.c):
+ * Ablauf am Gerät (sk_ota.c im Board):
  *   1. <Update-Adresse>/ota.json laden. Die Datei legt firmware/tools/release.sh neben soknob.bin in
  *      jedes Release, z. B. {"version":"0.2.0","file":"soknob.bin","size":2345678}.
  *   2. sk_update_newer(): Ist die Version neuer als die laufende, bietet die Einstellung „Update“ sie an.

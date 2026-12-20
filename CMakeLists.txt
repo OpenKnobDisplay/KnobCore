@@ -4,6 +4,8 @@
 #   i18n/   Sprachauswahl, Übersetzungen aus gettext-Dateien
 #   setup/  WLAN-Verbindung, Einrichtung übers Handy, Update-Logik
 #   ui/     Rahmen der Oberfläche, Bausteine, Glas-Design, Einstellungen (LVGL)
+#   fonts/  Schrift Inter (OFL), eingebettet vom Board
+#   boards/ je Gerät eine eigene ESP-IDF-Komponente (Display, Touch, Drehring, Akku, WLAN, OTA …)
 #
 # Der Kern kennt keine App. Eine App hängt sich als Modul ein (ui/include/ui_module.h).
 #
@@ -59,6 +61,7 @@ if(ESP_PLATFORM)
   idf_component_register(
     SRCS "${KC}/base/sk_platform_esp.c" ${KNOB_I18N_SRCS} ${KNOB_SETUP_SRCS} ${KNOB_UI_SRCS}
     INCLUDE_DIRS ${KNOB_INCLUDES}
+    LDFRAGMENTS knob_extram.lf # statische Variablen der Oberfläche ins PSRAM
     REQUIRES lvgl lwip pthread esp_timer esp_netif
     PRIV_REQUIRES esp_driver_ppa esp_mm) # ui_widgets.c nutzt LVGL-Interna; mit PPA binden die driver/ppa.h und esp_cache.h ein
   return()

@@ -20,7 +20,7 @@
  *   - sk_setup_core.c: reine Funktionen (Formular, Prüfen, JSON, QR-Text, DNS, Ablauf) → Host-Tests
  *   - sk_net.c:        Ablauf-Thread; führt die Schritte über einen Treiber aus (sk_net_driver_t)
  *   - sk_setup_srv.c:  kleiner HTTP- und DNS-Server mit Sockets (Gerät über lwIP, PC direkt)
- *   Treiber: Gerät main/sk_wifi.c (esp_wifi), Simulator sim/sim_net.c (gespielt, mit erfundenen Netzen).
+ *   Treiber: Gerät sk_wifi.c im Board (esp_wifi), Simulator sim/sim_net.c (gespielt, mit erfundenen Netzen).
  */
 #pragma once
 

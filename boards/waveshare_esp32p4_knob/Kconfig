@@ -1,0 +1,182 @@
+# Einstellungen von KnobCore für den Waveshare ESP32-P4 Knob (`idf.py menuconfig`, Menü „KnobCore“).
+# Die Namen beginnen noch mit SOKNOB_, damit vorhandene sdkconfig-Dateien ihre Werte behalten.
+# Die Werte landen in firmware/sdkconfig. Die ist nicht im Repo (.gitignore) – Zugangsdaten bleiben lokal.
+
+menu "KnobCore (Waveshare ESP32-P4 Knob)"
+
+    config SOKNOB_WIFI_SSID
+        string "WLAN-Name (SSID)"
+        default ""
+        help
+            Name des WLANs, mit dem sich das Gerät verbindet. Vorläufig, bis es eine
+            Einrichtung am Gerät gibt (Phase F).
+
+    config SOKNOB_WIFI_PASSWORD
+        string "WLAN-Passwort"
+        default ""
+        help
+            Passwort des WLANs. Bleibt in der lokalen sdkconfig und wird nie eingecheckt.
+
+    config SOKNOB_HAPTIC
+        bool "Vibrationsmotor"
+        default n
+        help
+            Kurze Impulse beim Drehen und Tippen. Vorerst aus: langes, schnelles Drehen mit
+            vielen Impulsen ließ das Gerät abstürzen (Interrupt-Watchdog im PWM-Treiber).
+
+    config SOKNOB_OTA_URL
+        string "Update-Adresse (OTA, leer = aus)"
+        default ""
+        help
+            Ordner, in dem ota.json und soknob.bin des neuesten Releases liegen, z. B.
+            https://github.com/<name>/<repo>/releases/latest/download/
+            Die Einstellung „Update“ sucht dort nach einer neueren Version und installiert sie auf
+            Wunsch. Das Repository muss öffentlich sein (private Downloads brauchen eine Anmeldung).
+            Leer: keine Updates über WLAN, nur über USB.
+
+    config SOKNOB_NTP_SERVER
+        string "Zeitserver (SNTP)"
+        default "pool.ntp.org"
+        help
+            Von hier holt das Gerät die Uhrzeit, z. B. auch die Adresse des eigenen Routers.
+
+    config SOKNOB_TIMEZONE
+        string "Zeitzone (POSIX-TZ)"
+        default "CET-1CEST,M3.5.0,M10.5.0/3"
+        help
+            Zeitzone samt Sommerzeit-Regel im POSIX-Format. Vorgabe: Mitteleuropa (Berlin, Wien,
+            Zürich). Beispiele: „GMT0BST,M3.5.0/1,M10.5.0“ (London), „EST5EDT,M3.2.0,M11.1.0“ (New York).
+
+    choice SOKNOB_DISPLAY_MODE
+        prompt "Zeichenmodus des Displays (Fehlersuche Aufblitzen)"
+        default SOKNOB_DISPLAY_DOUBLE_DIRECT
+        help
+            Wie LVGL in die Bildpuffer zeichnet (esp_lvgl_adapter, „tear avoid mode“).
+            Türkises Aufblitzen = der Display-DMA bekommt seine Daten nicht rechtzeitig aus dem
+            PSRAM (Unterlauf der DSI-Brücke). Die Modi belasten das PSRAM unterschiedlich.
+
+        config SOKNOB_DISPLAY_DOUBLE_DIRECT
+            bool "Direkt (2 Vollbilder im PSRAM, LVGL zeichnet direkt hinein)"
+            help
+                Bisheriger Modus. Schnell bei großen Änderungen, aber LVGL schreibt über den Cache
+                verstreut ins PSRAM (viele kleine Zugriffe).
+
+        config SOKNOB_DISPLAY_DOUBLE_PARTIAL
+            bool "Streifen, 2 Bildpuffer (Streifen im internen RAM, DMA2D kopiert)"
+            help
+                LVGL zeichnet in einen Streifen im schnellen internen RAM; DMA2D kopiert ihn am
+                Stück ins PSRAM. Weniger verstreuter PSRAM-Verkehr. Braucht wie „Direkt“ nur zwei
+                Bildpuffer, also keine Änderung an der Board-Beschreibung.
+
+        config SOKNOB_DISPLAY_TRIPLE_PARTIAL
+            bool "Streifen, 3 Bildpuffer (Werks-Vorgabe)"
+            help
+                Wie oben, mit drei Bildpuffern (zeichnet weiter, während das Display wechselt).
+                Nur wenn das Panel mit drei Bildpuffern angelegt ist (num_fbs = 3), sonst startet
+                das Display nicht (Log: „3 frames needed“).
+    endchoice
+
+    choice SOKNOB_DISPLAY_ROTATION
+        prompt "Bild drehen (Lage des USB-Anschlusses)"
+        default SOKNOB_DISPLAY_ROTATE_180
+        help
+            Vorgabe, solange in den Einstellungen („Ausrichtung“) nichts gespeichert ist.
+            Dreht das Bild in 90°-Schritten, damit das Gerät mit dem USB-Anschluss an einer anderen
+            Stelle stehen kann. Das Panel selbst kann nicht drehen; die Grafikeinheit PPA dreht jedes
+            Bild beim Übertragen in den Bildpuffer (esp_lvgl_adapter, braucht drei Bildpuffer).
+            Der Touch wird passend umgerechnet, der Drehring bleibt gleich.
+
+        config SOKNOB_DISPLAY_ROTATE_0
+            bool "0° (USB bei 7 Uhr, Lage des Panels)"
+        config SOKNOB_DISPLAY_ROTATE_90
+            bool "90° (USB bei 4 Uhr)"
+        config SOKNOB_DISPLAY_ROTATE_180
+            bool "180° (USB bei 1 Uhr, Vorgabe)"
+        config SOKNOB_DISPLAY_ROTATE_270
+            bool "270° (USB bei 10 Uhr)"
+    endchoice
+
+    config SOKNOB_DISPLAY_ROTATION
+        int
+        default 90 if SOKNOB_DISPLAY_ROTATE_90
+        default 180 if SOKNOB_DISPLAY_ROTATE_180
+        default 270 if SOKNOB_DISPLAY_ROTATE_270
+        default 0
+
+    config SOKNOB_PARTIAL_LINES
+        int "Streifenhöhe in Zeilen (Streifen-Modi)"
+        depends on !SOKNOB_DISPLAY_DOUBLE_DIRECT
+        range 20 120
+        default 50
+        help
+            Höhe des Zeichenstreifens. Belegt 466 × Zeilen × 2 Bytes internen RAM (50 Zeilen = 46 KB).
+            Größer = weniger Durchgänge je Bild, aber weniger RAM für WLAN.
+
+    config SOKNOB_TASK_LOG
+        bool "Rechenzeit und Stack je Task loggen (Fehlersuche)"
+        default n
+        help
+            Alle 5 s die größten Verbraucher je Task, 60 s nach dem Start den freien Stack je Task.
+            Achtung: Die Abfrage (uxTaskGetSystemState) sperrt die Interrupts beider Kerne für
+            ~2–3 ms und lässt das Display dabei aufblitzen. Ohne diese Option zeigt das Log nur die
+            Auslastung je Kern (ohne Sperre).
+
+    config SOKNOB_WIFI_PS_STANDBY
+        bool "Funk-Sparmodus im Standby"
+        default y
+        help
+            Im Standby im Akkubetrieb schläft der Funk zwischen den Beacons des Routers
+            (WIFI_PS_MIN_MODEM); bei Bedienung ist er wieder ganz wach. Spart Strom, Meldungen der
+            Lautsprecher kommen im Standby etwas später an.
+
+    config SOKNOB_PM_STANDBY
+        bool "Takt im Standby senken (Display aus)"
+        depends on PM_ENABLE
+        default y
+        help
+            Im Standby laufen die Kerne langsamer: mit Uhr SOKNOB_PM_CLOCK_MHZ, bei schlafendem Panel
+            (Display aus) 40 statt 400 MHz; vor dem Wecken wieder mit vollem Takt. Wie der Funk-Sparmodus nur im
+            Akkubetrieb (bzw. mit SOKNOB_SAVE_ON_USB). Braucht Power-Management (PM_ENABLE).
+
+    config SOKNOB_PM_CLOCK_MHZ
+        int "Takt im Standby mit Uhr (MHz; 400 = nicht senken)"
+        depends on SOKNOB_PM_STANDBY
+        range 100 400
+        default 100
+        help
+            Takt, solange im Standby die Uhr zu sehen ist (Panel wach). Erlaubt sind 100, 200 und 400.
+            Der Bilddatenstrom liest das Bild dabei laufend aus dem PSRAM; ist der Takt zu niedrig,
+            kommt es zu spät beim Panel an und das Display blitzt auf (Einstellung „Debug“ zeigt das
+            rot). 100 MHz am Gerät geprüft (20.12.): kein Unterlauf; 40 MHz reicht dafür nicht.
+
+    config SOKNOB_SAVE_ON_USB
+        bool "Sparmaßnahmen auch am USB (Entwicklung, Messen)"
+        default n
+        help
+            Die Sparmaßnahmen im Standby (Funk-Sparmodus, Takt) gelten sonst nur im Akkubetrieb. Mit
+            dieser Option auch am USB, damit sie sich am USB-Messgerät prüfen lassen. Im Release aus.
+
+    config SOKNOB_POWERLOG
+        bool "Akkuprotokoll über WLAN (Laufzeitmessung, Entwicklung)"
+        default n
+        help
+            Misst alle 30 s und bei jedem Wechsel des Betriebsmodus Ladestand, Akkuspannung und
+            Modus und hält die Werte im PSRAM (auch ohne WLAN). Abruf im Heimnetz unter
+            http://<Gerät>:<Port>/akku.csv, Auswertung mit firmware/tools/akkulog.py. Öffnet einen
+            Port ohne Anmeldung (nur Messwerte, keine privaten Daten); im Release aus.
+
+    config SOKNOB_POWERLOG_PORT
+        int "Port des Akkuprotokolls"
+        depends on SOKNOB_POWERLOG
+        default 8099
+
+    config SOKNOB_BENCH
+        string "Messablauf (Entwicklung)"
+        default ""
+        help
+            Leer = aus. Sonst ein Ablauf wie beim Simulator (--do), z. B.
+            "wait 16000; echo ruhe; wait 5000; echo musik; key up; wait 2500; echo ende".
+            Er startet, sobald der Sonos-Task läuft; je Abschnitt („echo“) erscheinen die
+            Bildzeiten im Log ([bilder]). So lassen sich Szenen auf Gerät und Mac vergleichen.
+
+endmenu

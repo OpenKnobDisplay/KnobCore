@@ -16,7 +16,7 @@
  *
  * Tabulator, Zeilenumbruch und Backslash in Texten werden als \t, \n, \\ geschrieben.
  * Im Simulator liegt die Datei unter ~/.config/soknob/, auf dem Gerät steht derselbe Text im NVS
- * (ui_config_t.settings_read/settings_write, main/sk_settings.c). Gespeichert wird gebündelt erst
+ * (ui_config_t.settings_read/settings_write, sk_settings.c im Board). Gespeichert wird gebündelt erst
  * SAVE_DELAY_MS nach der letzten Änderung: Drehen an einem Wert schreibt so nicht bei jeder Raste.
  */
 #include "ui_core.h"
