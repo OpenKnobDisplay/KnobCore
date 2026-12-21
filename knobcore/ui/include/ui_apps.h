@@ -11,7 +11,8 @@
  *     Rand wählt, Tippen auf ein Symbol öffnet es, Tippen in die Mitte die gewählte App;
  *   - App „Einstellungen“: Geräte-Einstellungen und je App eine Unterseite (ui_module_t.settings).
  * Gehäusetaste wie bei watchOS: in einer App → App-Auswahl, in der Auswahl → Uhr (Standby), auf der
- * Uhr → App-Auswahl. Halten bleibt das Menü Ausschalten/Neu starten.
+ * Uhr → App-Auswahl. Halten bleibt das Menü Ausschalten/Neu starten. Öffnen zoomt ins Symbol hinein,
+ * zurück zur Auswahl zoomt aus ihm heraus (wie watchOS).
  */
 #pragma once
 
@@ -27,6 +28,10 @@ const ui_module_t *ui_apps_module(const ui_module_t *const *apps, int n);
 /** Grundform der App-Symbole (dunkle Scheibe mit feinem Rand, wie das SoKnob-Logo), size × size px in
  *  parent. Eine App zeichnet ihr Symbol (ui_module_t.icon) darauf, damit alle zusammenpassen. */
 lv_obj_t *ui_apps_icon_base(lv_obj_t *parent, int32_t size);
+
+/** Kurzes Startbild mit Wortmarke (thin dünn, bold kräftig, z. B. „Knob“ + „OS“), vor ui_init aufrufen.
+ *  Ohne Aufruf startet die App-Auswahl sofort. */
+void ui_apps_set_splash(const char *thin, const char *bold);
 
 /** Läuft der Umschalter? Dann zeigen Apps in ihren eigenen Einstellungen keine Geräte-Einstellungen. */
 bool ui_apps_running(void);

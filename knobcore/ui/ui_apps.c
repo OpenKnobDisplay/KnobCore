@@ -26,7 +26,11 @@
 #define ICON_DIM    0.82f /* nicht gewählte Symbole: kleiner … */
 #define ICON_FADE   0.55f /* … und blasser */
 #define MARK_W      4    /* Ring um das gewählte Symbol */
-#define FADE_MS     UI_DUR_MEDIUM
+#define ZOOM_MS     380  /* Öffnen/Schließen: ins Symbol hinein- bzw. herauszoomen */
+#define ZOOM_FADE   0.55f /* ab diesem Anteil blendet die Auswahl zur App über */
+#define SPLASH_MS   1700 /* Startbild: Einlaufen und Stehen */
+#define SPLASH_FADE 450  /* Startbild: Überblenden in die Auswahl */
+#define SPLASH_DIAL 70   /* Radius des Bogens im Startbild */
 #define TAP_MAX     16   /* wie ui_nav.c: bis hierhin zählt die Bewegung als Tippen */
 #define SWIPE_MIN   50
 #define HOLD_MS     3000 /* langes Halten: Standby (wie in den Apps) */
@@ -43,7 +47,16 @@ static lv_obj_t *s_pick, *s_icons[UI_APPS_MAX + 1], *s_name, *s_mark;
 static bool s_pick_open;
 static int s_sel;
 static float s_grow[UI_APPS_MAX + 1]; /* 0 = klein, 1 = gewählt (gleitet) */
-static float s_mark_a, s_mark_v;     /* Winkel der Markierung in Schritten (Index, gleitet zu s_sel) */
+static float s_mark_a, s_mark_v;     /* Lage der Markierung in Schritten (gleitet zu s_mark_t) */
+static float s_mark_t;               /* Ziel der Markierung, nicht umgebrochen: folgt der Drehrichtung */
+static int s_zoom_app = -1;          /* Symbol, in das gezoomt wird (-1: kein Zoom) */
+static float s_zoom, s_zoom_to;      /* 0 = Auswahl, 1 = ganz in der App */
+static float s_intro = 1;            /* Symbole wachsen nach dem Startbild herein (0 → 1) */
+
+/* Startbild */
+static const char *s_brand_thin, *s_brand_bold;
+static lv_obj_t *s_splash, *s_sp_dial, *s_sp_dot, *s_sp_mark, *s_sp_ver;
+static uint32_t s_splash_t0;
 
 /* eigene Touch-Fläche (Auswahl und Einstellungen) */
 static lv_obj_t *s_input;
@@ -312,76 +325,106 @@ static void pick_create(lv_obj_t *parent)
     lv_obj_set_hidden(s_pick, true);
 }
 
-/* Größe, Helligkeit und Markierung aus den gleitenden Werten */
+static float clamp01(float v)
+{
+    return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+/* Größe, Helligkeit, Markierung und Zoom aus den gleitenden Werten */
 static void pick_layout(void)
 {
+    float e = ui_ease_in_out(s_zoom);                /* Zoom-Fortschritt */
+    float rest = 1 - clamp01(e * 2.2f);               /* alles außer dem gezoomten Symbol blendet weg */
+    float in = ui_ease_out(s_intro);
     for (int i = 0; i < s_n; i++) {
         float g = s_grow[i];
-        ui_style_num(s_icons[i], LV_STYLE_TRANSFORM_SCALE_X, (int32_t)lroundf(256 * (ICON_DIM + (1 - ICON_DIM) * g)), 0);
-        ui_style_num(s_icons[i], LV_STYLE_TRANSFORM_SCALE_Y, (int32_t)lroundf(256 * (ICON_DIM + (1 - ICON_DIM) * g)), 0);
-        ui_opa(s_icons[i], ICON_FADE + (1 - ICON_FADE) * g);
+        float sc = (ICON_DIM + (1 - ICON_DIM) * g) * (0.6f + 0.4f * in);
+        float op = (ICON_FADE + (1 - ICON_FADE) * g) * in;
+        int32_t x, y;
+        icon_center((float)i, &x, &y);
+        if (i == s_zoom_app) { /* wandert in die Mitte und wächst über den ganzen Bildschirm */
+            float zmax = (float)UI_D / ICON_D * 1.15f;
+            sc = sc + (zmax - sc) * e * e;
+            x += (int32_t)lroundf((float)(UI_R - x) * e);
+            y += (int32_t)lroundf((float)(UI_R - y) * e);
+            op = 1;
+        } else {
+            op *= rest;
+        }
+        lv_obj_set_pos(s_icons[i], x - ICON_D / 2, y - ICON_D / 2);
+        ui_style_num(s_icons[i], LV_STYLE_TRANSFORM_SCALE_X, (int32_t)lroundf(256 * sc), 0);
+        ui_style_num(s_icons[i], LV_STYLE_TRANSFORM_SCALE_Y, (int32_t)lroundf(256 * sc), 0);
+        ui_opa(s_icons[i], op);
     }
+    if (s_zoom_app >= 0) lv_obj_move_foreground(s_icons[s_zoom_app]);
     int32_t x, y;
     icon_center(s_mark_a, &x, &y);
     lv_obj_set_pos(s_mark, x - ICON_D / 2 - 2 * MARK_W, y - ICON_D / 2 - 2 * MARK_W);
+    ui_opa(s_mark, rest * in);
     lv_color_t acc = ui_accent();
     if (!lv_color_eq(lv_obj_get_style_border_color(s_mark, 0), acc)) lv_obj_set_style_border_color(s_mark, acc, 0);
     ui_text(s_name, app_name(s_sel));
     /* Name nur im freien Innenraum, damit er die Symbole bei 3 und 9 Uhr nicht berührt; zu lang: Lauftext */
     ui_label_center(s_name, UI_R, UI_R - (RING_R - ICON_D / 2 - 2 * MARK_W - 6), true);
+    ui_opa(s_name, rest * in);
+    /* Ende des Zooms: Auswahl blendet zur App darunter über */
+    ui_opa(s_pick, 1 - clamp01((e - ZOOM_FADE) / (1 - ZOOM_FADE)));
+}
+
+/* Zoom am Ziel: Auswahl weg (offen in der App) bzw. App dahinter weg (zurück in der Auswahl) */
+static void zoom_done(void)
+{
+    if (s_zoom_to > 0.5f) {
+        lv_obj_set_hidden(s_pick, true);
+    } else if (s_front >= 0) {
+        lv_obj_set_hidden(s_box[s_front], true); /* spart Zeichnen */
+    }
+    s_zoom_app = -1;
+    s_zoom = 0;
 }
 
 static void pick_tick(float dt)
 {
-    if (!s_pick_open && lv_obj_is_hidden(s_pick)) return;
+    if (lv_obj_is_hidden(s_pick)) return;
     float k = dt * 12 > 1 ? 1 : dt * 12;
     for (int i = 0; i < s_n; i++) s_grow[i] += ((i == s_sel ? 1.0f : 0.0f) - s_grow[i]) * k;
-    ui_spring_step(&s_mark_a, &s_mark_v, (float)s_sel, dt, 22.0f, 0.9f);
+    if (s_mark_t > 4.0f * s_n || s_mark_t < -4.0f * s_n) { /* Zahlen klein halten, Lage bleibt gleich */
+        float sh = (float)s_n * floorf(s_mark_t / (float)s_n);
+        s_mark_t -= sh, s_mark_a -= sh;
+    }
+    ui_spring_step(&s_mark_a, &s_mark_v, s_mark_t, dt, 22.0f, 0.9f);
+    if (s_intro < 1) s_intro = clamp01(s_intro + dt * 1000 / SPLASH_FADE);
+    if (s_zoom_app >= 0) {
+        float step = dt * 1000 / ZOOM_MS;
+        s_zoom = s_zoom_to > s_zoom ? fminf(s_zoom_to, s_zoom + step) : fmaxf(s_zoom_to, s_zoom - step);
+        pick_layout();
+        if (s_zoom == s_zoom_to) zoom_done();
+        if (s_zoom_app < 0) pick_layout();
+        return;
+    }
     pick_layout();
 }
 
-/* Auswahl wechseln; die Markierung nimmt den kürzeren Weg um den Ring */
+/* Auswahl per Finger oder Tippen: die Markierung nimmt den kürzeren Weg um den Ring */
 static void pick_select(int v)
 {
     v = ((v % s_n) + s_n) % s_n;
     if (v == s_sel) return;
-    float d = (float)v - s_mark_a;
-    while (d > s_n / 2.0f) d -= (float)s_n, s_mark_a += (float)s_n;
-    while (d < -s_n / 2.0f) d += (float)s_n, s_mark_a -= (float)s_n;
+    float d = (float)v - fmodf(s_mark_t, (float)s_n);
+    while (d > s_n / 2.0f) d -= (float)s_n;
+    while (d < -s_n / 2.0f) d += (float)s_n;
+    s_mark_t += d;
     s_sel = v;
     ui_haptic(0);
 }
 
+/* Drehring: die Markierung folgt der Drehrichtung (auch bei zwei Apps) */
 static void pick_move(int n)
 {
-    pick_select(s_sel + n);
-}
-
-static void fade_cb(void *obj, int32_t v)
-{
-    lv_obj_set_style_opa(obj, (lv_opa_t)v, 0);
-}
-
-static void fade_done_cb(lv_anim_t *a)
-{
-    if (lv_obj_get_style_opa(a->var, 0) == 0) lv_obj_set_hidden(a->var, true);
-    /* Auswahl ganz offen: die App dahinter ausblenden (spart Zeichnen) */
-    if (s_pick_open && s_front >= 0) lv_obj_set_hidden(s_box[s_front], true);
-}
-
-static void fade(lv_obj_t *o, bool in)
-{
-    lv_anim_delete(o, fade_cb);
-    if (in) lv_obj_set_hidden(o, false);
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, o);
-    lv_anim_set_exec_cb(&a, fade_cb);
-    lv_anim_set_values(&a, lv_obj_get_style_opa(o, 0), in ? 255 : 0);
-    lv_anim_set_duration(&a, FADE_MS);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
-    lv_anim_set_completed_cb(&a, fade_done_cb);
-    lv_anim_start(&a);
+    if (!n) return;
+    s_mark_t += (float)n;
+    s_sel = (((s_sel + n) % s_n) + s_n) % s_n;
+    ui_haptic(0);
 }
 
 static void update_input(void)
@@ -390,7 +433,15 @@ static void update_input(void)
     lv_obj_set_hidden(s_input, !mine);
 }
 
-static void pick_open(void)
+static void pick_reset(void)
+{
+    s_mark_a = s_mark_t = (float)s_sel;
+    s_mark_v = 0;
+    for (int i = 0; i < s_n; i++) s_grow[i] = i == s_sel ? 1.0f : 0.0f;
+}
+
+/* App-Auswahl öffnen; aus einer App heraus zoomt sie aus deren Symbol heraus (animate) */
+static void pick_open_ex(bool animate)
 {
     if (s_pick_open) return;
     s_pick_open = true;
@@ -398,19 +449,27 @@ static void pick_open(void)
         s_sel = s_front;
         if (s_apps[s_front]->show) s_apps[s_front]->show(false);
     }
-    s_mark_a = (float)s_sel;
-    s_mark_v = 0;
-    for (int i = 0; i < s_n; i++) s_grow[i] = i == s_sel ? 1.0f : 0.0f;
-    pick_layout();
-    if (s_front < 0) { /* beim Start: sofort, ohne Überblenden */
-        lv_obj_set_style_opa(s_pick, 255, 0);
-        lv_obj_set_hidden(s_pick, false);
+    pick_reset();
+    lv_obj_set_hidden(s_pick, false);
+    if (animate && s_front >= 0) {
+        s_zoom_app = s_front;
+        s_zoom = 1;
+        s_zoom_to = 0;
     } else {
-        fade(s_pick, true);
+        s_zoom_app = -1;
+        s_zoom = 0;
+        if (s_front >= 0) lv_obj_set_hidden(s_box[s_front], true);
     }
+    pick_layout();
     update_input();
 }
 
+static void pick_open(void)
+{
+    pick_open_ex(true);
+}
+
+/* App öffnen: ins Symbol hineinzoomen, dann zur App überblenden */
 static void app_open(int i)
 {
     if (i < 0 || i >= s_n) return;
@@ -419,12 +478,104 @@ static void app_open(int i)
         lv_obj_set_hidden(s_box[s_front], true);
     }
     s_front = i;
+    s_sel = i;
     s_pick_open = false;
     lv_obj_set_hidden(s_box[i], false);
     if (s_apps[i]->show) s_apps[i]->show(true);
-    fade(s_pick, false);
+    lv_obj_set_hidden(s_pick, false);
+    s_zoom_app = i;
+    s_zoom_to = 1;
     update_input();
     ui_haptic(2);
+}
+
+/* ------------------------------------------------------------------ Startbild */
+
+/* Wie das Startbild von SoKnob: ein Bogen läuft wie ein Drehregler bis zum Anschlag auf, die Wortmarke
+ * gleitet von unten herein, darüber klein die Version. Danach blendet es in die App-Auswahl über, deren
+ * Symbole dabei hereinwachsen. */
+static void splash_create(lv_obj_t *parent)
+{
+    if (!s_brand_thin && !s_brand_bold) return;
+    s_splash = ui_plain(parent);
+    lv_obj_set_size(s_splash, UI_D, UI_D);
+    lv_obj_set_style_bg_color(s_splash, UI_COL_BLACK, 0);
+    lv_obj_set_style_bg_opa(s_splash, LV_OPA_COVER, 0);
+    lv_obj_t *knob = ui_apps_icon_base(s_splash, 2 * (SPLASH_DIAL - 16));
+    lv_obj_set_pos(knob, UI_R - SPLASH_DIAL + 16, UI_R - SPLASH_DIAL + 16);
+    lv_obj_set_style_bg_color(knob, lv_color_hex(0x2C2C33), 0);
+    lv_obj_set_style_bg_grad_color(knob, lv_color_hex(0x0C0C0F), 0);
+    lv_obj_set_style_bg_grad_dir(knob, LV_GRAD_DIR_VER, 0);
+    s_sp_dial = lv_arc_create(s_splash);
+    lv_obj_remove_style_all(s_sp_dial);
+    lv_obj_set_size(s_sp_dial, 2 * SPLASH_DIAL, 2 * SPLASH_DIAL);
+    lv_obj_set_pos(s_sp_dial, UI_R - SPLASH_DIAL, UI_R - SPLASH_DIAL);
+    lv_obj_set_clickable(s_sp_dial, false);
+    lv_arc_set_bg_angles(s_sp_dial, 135, 45);
+    lv_arc_set_angles(s_sp_dial, 135, 135);
+    for (int p = 0; p < 2; p++) {
+        lv_style_selector_t part = p ? LV_PART_INDICATOR : LV_PART_MAIN;
+        lv_obj_set_style_arc_width(s_sp_dial, 7, part);
+        lv_obj_set_style_arc_rounded(s_sp_dial, true, part);
+        lv_obj_set_style_arc_opa(s_sp_dial, LV_OPA_COVER, part);
+    }
+    lv_obj_set_style_arc_color(s_sp_dial, lv_color_hex(0x34343B), LV_PART_MAIN);
+    s_sp_dot = ui_plain(s_splash);
+    lv_obj_set_size(s_sp_dot, 9, 9);
+    lv_obj_set_style_radius(s_sp_dot, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_opa(s_sp_dot, LV_OPA_COVER, 0);
+    /* Wortmarke: dünner und kräftiger Teil (KnobOS: „Knob“ dünn, „OS“ kräftig) */
+    s_sp_mark = lv_spangroup_create(s_splash);
+    lv_obj_set_width(s_sp_mark, LV_SIZE_CONTENT);
+    const char *txt[2] = {s_brand_thin, s_brand_bold};
+    for (int k = 0; k < 2; k++) {
+        if (!txt[k]) continue;
+        lv_span_t *sp = lv_spangroup_add_span(s_sp_mark);
+        lv_span_set_text(sp, txt[k]);
+        lv_style_set_text_font(lv_span_get_style(sp), ui_font(34, k ? UI_FONT_SEMIBOLD : UI_FONT_LIGHT));
+        lv_style_set_text_color(lv_span_get_style(sp), UI_COL_WHITE);
+    }
+    lv_spangroup_refresh(s_sp_mark);
+    s_sp_ver = ui_label(s_splash, 13, UI_FONT_REGULAR, UI_COL_DIM);
+    const char *ver = scr_opts_version();
+    lv_label_set_text(s_sp_ver, ver ? ver : "");
+    lv_obj_update_layout(s_sp_ver);
+    lv_obj_set_pos(s_sp_ver, UI_R - lv_obj_get_width(s_sp_ver) / 2, 100);
+    lv_obj_set_hidden(s_sp_ver, !ver);
+    s_splash_t0 = lv_tick_get();
+    s_intro = 0;
+}
+
+static void splash_tick(uint32_t now)
+{
+    if (!s_splash) return;
+    uint32_t t = lv_tick_diff(now, s_splash_t0);
+    float e = ui_ease_out(clamp01((float)t / 1300)), et = ui_ease_out(clamp01(((float)t - 300) / 900));
+    int end = 135 + (int)lroundf(270 * e);
+    lv_arc_set_angles(s_sp_dial, 135, (lv_value_precise_t)end);
+    lv_color_t acc = ui_accent();
+    lv_obj_set_style_arc_color(s_sp_dial, acc, LV_PART_INDICATOR);
+    ui_bg(s_sp_dot, acc);
+    float a = (float)end * 3.14159265f / 180, rr = SPLASH_DIAL - 16 - 14;
+    lv_obj_set_pos(s_sp_dot, UI_R + (int32_t)lroundf(cosf(a) * rr) - 4, UI_R + (int32_t)lroundf(sinf(a) * rr) - 4);
+    lv_obj_update_layout(s_sp_mark);
+    int32_t w = lv_obj_get_width(s_sp_mark);
+    lv_obj_set_pos(s_sp_mark, UI_R - w / 2, UI_R + SPLASH_DIAL + 36 + (int32_t)lroundf((1 - et) * 14));
+    ui_opa(s_sp_mark, et);
+    if (t < SPLASH_MS) return;
+    if (s_intro <= 0) s_intro = 0.001f; /* Symbole der Auswahl wachsen herein */
+    float f = clamp01((float)(t - SPLASH_MS) / SPLASH_FADE);
+    ui_opa(s_splash, 1 - ui_ease_in_out(f));
+    if (f >= 1) {
+        lv_obj_delete(s_splash);
+        s_splash = NULL;
+    }
+}
+
+void ui_apps_set_splash(const char *thin, const char *bold)
+{
+    s_brand_thin = thin;
+    s_brand_bold = bold;
 }
 
 /* Symbol unter dem Finger (oder -1); mit near: das Symbol, dessen Richtung dem Finger am nächsten ist */
@@ -463,6 +614,7 @@ static void pick_tap(int x, int y)
 
 static void own_tap(int x, int y)
 {
+    if (s_splash) return; /* Startbild läuft */
     if (!ui_wake()) return; /* erste Berührung weckt nur */
     if (scr_wifi_showing()) {
         scr_wifi_tap(x, y);
@@ -559,6 +711,7 @@ static void sw_create(lv_obj_t *parent)
         lv_obj_set_hidden(s_box[i], true);
     }
     pick_create(parent);
+    splash_create(parent); /* über der Auswahl, blendet nach dem Start in sie über */
     scr_actions_set_parent(parent); /* Menü der Gehäusetaste über allen Apps */
     s_input = ui_plain(lv_layer_top());
     lv_obj_set_size(s_input, UI_D, UI_D);
@@ -590,6 +743,7 @@ static void sw_tick(uint32_t now, float dt, bool awake)
     }
     if (!awake) return;
     pick_tick(dt);
+    splash_tick(now);
     check_hold(now);
     scr_actions_tick(now);
     if (own) { /* sonst macht das die App vorn (ui_nav.c) */
@@ -605,6 +759,7 @@ static bool front_app(void)
 
 static void sw_detent(int n, uint32_t dt_ms)
 {
+    if (s_splash) return;
     if (scr_actions_open_now() && !(front_app() && !is_settings(s_front))) {
         scr_actions_turn(n);
     } else if (s_pick_open) {
@@ -659,13 +814,17 @@ static void sw_home(bool silently)
 {
     /* Einschlafen: Auswahl schließen, nach dem Wecken ist die zuletzt genutzte App vorn (wie watchOS) */
     if (silently && s_pick_open && s_front >= 0) {
-        lv_anim_delete(s_pick, fade_cb);
         lv_obj_set_hidden(s_pick, true);
-        lv_obj_set_style_opa(s_pick, 0, 0);
+        s_zoom_app = -1;
+        s_zoom = 0;
         s_pick_open = false;
         lv_obj_set_hidden(s_box[s_front], false);
         if (s_apps[s_front]->show) s_apps[s_front]->show(true);
         update_input();
+    }
+    if (silently && s_zoom_app >= 0) { /* Zoom unterbrochen: gleich ans Ziel */
+        s_zoom = s_zoom_to;
+        zoom_done();
     }
     if (front_app()) {
         if (is_settings(s_front)) {
@@ -712,11 +871,14 @@ static void sw_accent_changed(lv_color_t c)
 static bool sw_button(int ev)
 {
     if (ev != UI_BTN_CLICK) return false; /* Halten: Menü des Rahmens */
+    if (s_splash) return true;
     if (ui_sleeping()) {
+        /* Von der Uhr direkt in die App-Auswahl (wie watchOS): Auswahl schon vor dem Wecken zeigen, damit
+         * die zuletzt genutzte App nicht kurz aufblitzt */
+        pick_open_ex(false);
         ui_wake();
         if (ui_sleeping()) ui_wake(); /* aus „Display aus“ nicht erst zur Uhr */
         ui_haptic(1);
-        pick_open();
         return true;
     }
     if (s_pick_open) return false; /* Rahmen: Standby mit Uhr */
