@@ -5,6 +5,10 @@
 # und Sprachen bleiben intern. Eine App legt ihre eigenen Bibliotheken mit einem eigenen Fragment dorthin
 # (SoKnob: main/sk_extram.lf). Voraussetzung: CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y.
 # Neue Datei in ui/: hier eintragen.
+#
+# Archiv „*“: Der Name der Bibliothek hängt davon ab, wie eine App KnobCore einbindet (libknobcore.a,
+# über den Komponenten-Manager libtimo-g__knobcore.a). Mit einem festen Namen griff die Regel nach der
+# Umstellung nicht mehr (12 KB zurück im internen RAM). Die Dateinamen unten sind eindeutig.
 
 [scheme:knob_bss_extram]
 entries:
@@ -12,7 +16,7 @@ entries:
   common -> extern_ram
 
 [mapping:knobcore_ui_extram]
-archive: libknobcore.a
+archive: *
 entries:
   scr_actions (knob_bss_extram)
   scr_opts (knob_bss_extram)
