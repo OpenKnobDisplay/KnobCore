@@ -50,6 +50,19 @@ static int wifi_value(void)
     return v;
 }
 
+/* Hinweis unter „WLAN“: verbunden die eigene Adresse, sonst wie man einrichtet */
+static const char *wifi_hint(void)
+{
+    static char t[40];
+    sk_net_status_t st;
+    sk_net_status(&st);
+    if (st.state == SK_NET_CONNECTED && st.ip[0])
+        snprintf(t, sizeof t, "IP %u.%u.%u.%u", st.ip[0], st.ip[1], st.ip[2], st.ip[3]);
+    else snprintf(t, sizeof t, "%s", TR("Tippen richtet ein"));
+    sk_wipe(&st, sizeof st);
+    return t;
+}
+
 const char *ui_editing;
 
 /* Hat das Gerät einen Akku? Einmal erkannt, gilt es bis zum Neustart (eine fehlgeschlagene Messung soll
@@ -629,7 +642,7 @@ void scr_opts_render(const char *title, const char *subtitle, const char *key, c
     ui_text(s_hint, ui_editing == o->label ? TR("Drehen · Tippen beendet")
                     : o->kind == OPT_BOOL  ? TR("Tippen schaltet um")
                     : o->kind == OPT_INFO  ? (o->hint ? o->hint() : TR("Nur Anzeige"))
-                    : o->kind == OPT_ACTION && o->id == O_WIFI ? TR("Tippen richtet ein")
+                    : o->kind == OPT_ACTION && o->id == O_WIFI ? wifi_hint()
                     : o->id == O_UPDATE ? update_hint()
                     : o->id == O_RESET ? (!s_factory_reset ? TR("Nur am Gerät")
                                           : reset_armed() ? TR("Erneut tippen löscht alles")

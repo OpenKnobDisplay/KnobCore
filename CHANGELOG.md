@@ -23,6 +23,7 @@ All notable changes to KnobCore are listed here. The format follows
 ### Changed
 - The battery icon sits at the bottom centre, inside every ring, and shows only for a few seconds after
   start and after waking (always when low).
+- Settings: "Wi-Fi" shows the device's IP address while connected.
 - The standby clock wanders by at most 1 pixel per minute (burn-in protection) instead of jumping up to
   7 pixels.
 - The board fixes the PPA freeze with a rotated screen (ESP32-P4 erratum DIG-734) itself, without
