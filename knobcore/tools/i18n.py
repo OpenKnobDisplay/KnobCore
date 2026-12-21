@@ -22,6 +22,7 @@ Nur Standardbibliothek, damit es im ESP-IDF- und im Simulator-Build ohne Zusatzp
 """
 from __future__ import annotations
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -176,9 +177,12 @@ def gen(out: Path, pos: list[Path]):
         out.write_text(text, encoding="utf-8")
 
 
-def catalog(cmd: str, lang: Path, name: str, sources: list[Path], base: list[Path]) -> int:
-    """Einen Katalog aktualisieren (update) oder prüfen (check)."""
-    root = lang.resolve().parent
+def catalog(cmd: str, lang: Path, name: str, sources: list[Path], base: list[Path], root: Path | None = None) -> int:
+    """Einen Katalog aktualisieren (update) oder prüfen (check). Fundstellen relativ zu root (Vorgabe: der
+    gemeinsame Ordner von Katalog und Quellen)."""
+    if root is None:
+        root = Path(os.path.commonpath([lang.resolve().parent] + [s.resolve() for s in sources]))
+    root = root.resolve()
     strings = extract(sources, root)
     for b in base:  # Texte eines Basiskatalogs (Kern) gehören dorthin
         bpot = sorted(b.glob("*.pot"))
@@ -205,7 +209,7 @@ def catalog(cmd: str, lang: Path, name: str, sources: list[Path], base: list[Pat
 def main(argv: list[str]) -> int:
     cmd = argv[1] if len(argv) > 1 else "check"
     if cmd == "gen":
-        gen(Path(argv[2]), [Path(p) for p in argv[3:]])
+        gen(Path(argv[2]), list(dict.fromkeys(Path(p).resolve() for p in argv[3:] if p)))  # ohne Doppelte
         return 0
     if cmd == "core":
         return catalog(argv[2] if len(argv) > 2 else "check", CORE_LANG, "KnobCore", CORE_SOURCES, [])
@@ -215,8 +219,9 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--name", required=True)
     ap.add_argument("--src", type=Path, nargs="+", required=True)
     ap.add_argument("--base", type=Path, nargs="*", default=[])
+    ap.add_argument("--root", type=Path, help="Fundstellen relativ zu diesem Ordner")
     a = ap.parse_args(argv[1:])
-    return catalog(a.cmd, a.lang, a.name, a.src, a.base)
+    return catalog(a.cmd, a.lang, a.name, a.src, a.base, a.root)
 
 
 if __name__ == "__main__":

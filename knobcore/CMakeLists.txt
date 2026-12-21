@@ -15,9 +15,11 @@
 # Unter ESP-IDF eine einzige Komponente. Am PC (Simulator, Tests) einzelne Bibliotheken:
 # knob_base, knob_i18n, knob_setup und, wenn LVGL da ist, knob_ui.
 #
-# Übersetzungen: der Kern bringt seinen Katalog mit (lang/*.po). Eine App gibt ihren eigenen Ordner in
-# KNOB_APP_LANG_DIR an (vor add_subdirectory bzw. vor project() im ESP-IDF-Projekt; mehrere Apps: eine
-# Liste); beim Bauen werden alle zu einer Tabelle je Sprache zusammengeführt (tools/i18n.py).
+# Übersetzungen: der Kern bringt seinen Katalog mit (lang/*.po), jede App ihren eigenen. Beim Bauen werden
+# alle zu einer Tabelle je Sprache zusammengeführt (tools/i18n.py). Wo die Kataloge der Apps herkommen:
+#   - ESP-IDF: von selbst aus dem Ordner lang/ jeder Komponente (z. B. soknob_ui/lang), auch geladener.
+#   - PC: knob_add_lang(<ordner>) nach dem Laden des Kerns (Simulator mehrerer Apps: je App einmal).
+#   - beide: KNOB_APP_LANG_DIR (Liste) vor add_subdirectory bzw. vor project(), z. B. für Host-Tests.
 
 include("${CMAKE_CURRENT_LIST_DIR}/embed.cmake")
 set(KC "${CMAKE_CURRENT_LIST_DIR}")
@@ -35,10 +37,26 @@ endif()
 
 # --- Übersetzungen: tools/i18n.py erzeugt beim Bauen knob_lang_gen.c aus den .po-Dateien
 file(GLOB KNOB_LANG_PO CONFIGURE_DEPENDS "${KC}/lang/*.po")
-foreach(d IN LISTS KNOB_APP_LANG_DIR) # auch mehrere Ordner (KnobOS: einer je App)
+set(KNOB_LANG_DIRS ${KNOB_APP_LANG_DIR})
+if(ESP_PLATFORM)
+  idf_build_get_property(knob_comps BUILD_COMPONENTS)
+  foreach(c IN LISTS knob_comps)
+    idf_component_get_property(c_dir ${c} COMPONENT_DIR)
+    if(c_dir AND NOT c_dir STREQUAL KC AND IS_DIRECTORY "${c_dir}/lang")
+      list(APPEND KNOB_LANG_DIRS "${c_dir}/lang")
+    endif()
+  endforeach()
+endif()
+foreach(d IN LISTS KNOB_LANG_DIRS)
   file(GLOB KNOB_APP_PO CONFIGURE_DEPENDS "${d}/*.po")
   list(APPEND KNOB_LANG_PO ${KNOB_APP_PO})
 endforeach()
+list(REMOVE_DUPLICATES KNOB_LANG_PO)
+# PC: Kataloge, die knob_add_lang() erst nach diesem Punkt meldet (Eigenschaft des Ziels knob_i18n)
+set(KNOB_LANG_LATE "")
+if(NOT ESP_PLATFORM)
+  set(KNOB_LANG_LATE "$<TARGET_PROPERTY:knob_i18n,KNOB_APP_PO>")
+endif()
 set(KNOB_I18N_TOOL "${KC}/tools/i18n.py")
 set(KNOB_I18N_GEN "${CMAKE_CURRENT_BINARY_DIR}/knob_lang_gen.c")
 if(NOT Python3_EXECUTABLE)
@@ -46,9 +64,10 @@ if(NOT Python3_EXECUTABLE)
 endif()
 add_custom_command(
   OUTPUT "${KNOB_I18N_GEN}"
-  COMMAND "${Python3_EXECUTABLE}" "${KNOB_I18N_TOOL}" gen "${KNOB_I18N_GEN}" ${KNOB_LANG_PO}
-  DEPENDS ${KNOB_LANG_PO} "${KNOB_I18N_TOOL}"
+  COMMAND "${Python3_EXECUTABLE}" "${KNOB_I18N_TOOL}" gen "${KNOB_I18N_GEN}" ${KNOB_LANG_PO} ${KNOB_LANG_LATE}
+  DEPENDS ${KNOB_LANG_PO} ${KNOB_LANG_LATE} "${KNOB_I18N_TOOL}"
   COMMENT "Sprachdateien übersetzen (lang/xx.po)"
+  COMMAND_EXPAND_LISTS
   VERBATIM)
 
 # --- Einrichtungsseite als C-Array
@@ -82,6 +101,13 @@ target_link_libraries(knob_base PUBLIC Threads::Threads)
 
 add_library(knob_i18n STATIC ${KNOB_I18N_SRCS})
 target_include_directories(knob_i18n PUBLIC "${KC}/i18n/include")
+set_property(TARGET knob_i18n PROPERTY KNOB_APP_PO "")
+
+# Übersetzungen einer App anmelden (Ordner mit xx.po), nach dem Laden des Kerns; unter ESP-IDF unnötig
+function(knob_add_lang dir)
+  file(GLOB po CONFIGURE_DEPENDS "${dir}/*.po")
+  set_property(TARGET knob_i18n APPEND PROPERTY KNOB_APP_PO ${po})
+endfunction()
 
 add_library(knob_setup STATIC ${KNOB_SETUP_SRCS})
 target_include_directories(knob_setup PUBLIC "${KC}/setup/include")
