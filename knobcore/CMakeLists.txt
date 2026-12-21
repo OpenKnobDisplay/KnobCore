@@ -16,8 +16,8 @@
 # knob_base, knob_i18n, knob_setup und, wenn LVGL da ist, knob_ui.
 #
 # Übersetzungen: der Kern bringt seinen Katalog mit (lang/*.po). Eine App gibt ihren eigenen Ordner in
-# KNOB_APP_LANG_DIR an (vor add_subdirectory bzw. vor project() im ESP-IDF-Projekt); beim Bauen werden
-# beide zu einer Tabelle je Sprache zusammengeführt (tools/i18n.py).
+# KNOB_APP_LANG_DIR an (vor add_subdirectory bzw. vor project() im ESP-IDF-Projekt; mehrere Apps: eine
+# Liste); beim Bauen werden alle zu einer Tabelle je Sprache zusammengeführt (tools/i18n.py).
 
 include("${CMAKE_CURRENT_LIST_DIR}/embed.cmake")
 set(KC "${CMAKE_CURRENT_LIST_DIR}")
@@ -35,10 +35,10 @@ endif()
 
 # --- Übersetzungen: tools/i18n.py erzeugt beim Bauen knob_lang_gen.c aus den .po-Dateien
 file(GLOB KNOB_LANG_PO CONFIGURE_DEPENDS "${KC}/lang/*.po")
-if(KNOB_APP_LANG_DIR)
-  file(GLOB KNOB_APP_PO CONFIGURE_DEPENDS "${KNOB_APP_LANG_DIR}/*.po")
+foreach(d IN LISTS KNOB_APP_LANG_DIR) # auch mehrere Ordner (KnobOS: einer je App)
+  file(GLOB KNOB_APP_PO CONFIGURE_DEPENDS "${d}/*.po")
   list(APPEND KNOB_LANG_PO ${KNOB_APP_PO})
-endif()
+endforeach()
 set(KNOB_I18N_TOOL "${KC}/tools/i18n.py")
 set(KNOB_I18N_GEN "${CMAKE_CURRENT_BINARY_DIR}/knob_lang_gen.c")
 if(NOT Python3_EXECUTABLE)
@@ -93,9 +93,33 @@ foreach(t knob_base knob_i18n knob_setup)
   endif()
 endforeach()
 
+# Simulator (SDL): KNOB_SIM=ON lädt LVGL (sim/lvgl.cmake) und baut den Rahmen knob_sim (knob_sim.h)
+option(KNOB_SIM "PC-Simulator mit LVGL und SDL bauen" OFF)
+option(KNOB_SIM_PROF "Mess-Build des Simulators (LVGL-Messzähler, sim_prof.c)" OFF)
+if(KNOB_SIM)
+  include("${KC}/sim/lvgl.cmake")
+endif()
+
 # Oberfläche nur, wenn LVGL da ist (der Simulator ja, die Host-Tests nicht)
 if(TARGET lvgl)
   add_library(knob_ui STATIC ${KNOB_UI_SRCS})
   target_include_directories(knob_ui PUBLIC "${KC}/ui/include")
   target_link_libraries(knob_ui PUBLIC lvgl knob_i18n knob_setup knob_base m)
+endif()
+
+if(KNOB_SIM)
+  add_library(knob_sim STATIC "${KC}/sim/knob_sim.c" "${KC}/sim/sim_net.c")
+  if(KNOB_SIM_PROF)
+    target_sources(knob_sim PRIVATE "${KC}/sim/sim_prof.c")
+  endif()
+  target_include_directories(knob_sim PUBLIC "${KC}/sim")
+  target_link_libraries(knob_sim PUBLIC knob_ui lvgl m Threads::Threads)
+  target_compile_definitions(knob_sim PRIVATE KNOB_FONT_DIR="${KC}/fonts")
+
+  # Grenzprüfung: der ganze Kern allein gebunden (ohne App). Ruft er etwas aus einer App auf, fehlt ein
+  # Symbol und der Bau bricht ab. (Bei normalen Bibliotheken findet der Linker unter macOS Symbole in allen
+  # Bibliotheken, egal in welcher Reihenfolge; deshalb WHOLE_ARCHIVE.)
+  add_executable(knob_check "${KC}/sim/knob_check.c")
+  target_link_libraries(knob_check PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,knob_ui,knob_setup,knob_i18n,knob_base>"
+    lvgl m Threads::Threads)
 endif()
