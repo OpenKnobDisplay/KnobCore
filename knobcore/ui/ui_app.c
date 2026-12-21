@@ -758,5 +758,9 @@ void ui_input_detent(int n)
     /* Das Gerät liefert Rasten gebündelt, wenn die UI gerade zeichnete (z. B. n = 3 nach 100 ms).
      * Beschleunigung (ui_accel) bewertet den Abstand je Raste, nicht je Bündel – sonst wirkte
      * „Dynamisch“ bei langsamen Bildern wie „Normal“. Im Emulator kommt jede Raste einzeln. */
+    /* Drehen zählt im Betrieb wie Berühren: gedimmtes Display wird hell, die Zeit bis zum Dimmen beginnt
+     * neu. Bisher erledigte das jede App selbst (SoKnob ja, App-Auswahl und Einstellungen nicht). Im
+     * Standby entscheidet weiter das Modul (erste Bedienung weckt nur). */
+    if (n && !s_sleeping) ui_wake();
     if (n && s_mod->detent) s_mod->detent(n, dt / (uint32_t)abs(n));
 }
