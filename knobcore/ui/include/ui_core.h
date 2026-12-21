@@ -275,9 +275,12 @@ lv_obj_t *ui_label(lv_obj_t *parent, int size, ui_font_weight_t w, lv_color_t c)
 void ui_label_center(lv_obj_t *l, int32_t cy, int32_t margin, bool scroll); /* Zeile mittig im Kreis */
 void ui_marquee_fade(lv_obj_t *l); /* Lauftext: Ränder weich ausblenden, solange er läuft (jedes Bild aufrufen) */
 
-/** Kopfzeile: Titel (y 38), Unterzeile (y 64), Seitenpunkte (y 72 bzw. 90). */
+/** Kopfzeile: Titel (y 38), Unterzeile (y 64), Seitenpunkte (y 72 bzw. 90); alles um dy tiefer (vor
+ *  ui_header_create setzen). Mehr als 8 Seiten: Die Punkte zeigen ein Fenster um die aktuelle Seite, am Rand
+ *  kleinere Punkte, wenn dahinter noch Seiten liegen. */
 typedef struct ui_header_s {
     lv_obj_t *title, *subtitle, *dots[8];
+    int32_t dy;
 } ui_header_t;
 void ui_header_create(ui_header_t *h, lv_obj_t *parent);
 void ui_header_set(ui_header_t *h, const char *title, const char *subtitle, int pages, int page);
@@ -346,6 +349,10 @@ void ui_glass_place(ui_glass_t *g, int32_t x0, int32_t y0, int32_t w, int32_t h,
 /** Wie ui_glass_place, aber über einem eigenen Hintergrund bg (UI_D × UI_D RGB888); bg_seq ändern, wenn bg sich ändert. */
 void ui_glass_place_on(ui_glass_t *g, const uint8_t *bg, uint32_t bg_seq, int32_t x0, int32_t y0, int32_t w,
                        int32_t h, int32_t radius, const ui_glass_style_t *st, float opa);
+/** Wie ui_glass_place, aber über einem festen Frost (UI_GLASS_FROST_SIZE², RGB888) statt der Quelle des
+ *  Moduls; seq ändern, wenn frost sich ändert. So kann eine App je Farbe eine fertige Fläche halten. */
+void ui_glass_place_frost(ui_glass_t *g, const uint8_t *frost, uint32_t seq, int32_t x0, int32_t y0, int32_t w,
+                          int32_t h, int32_t radius, const ui_glass_style_t *st, float opa);
 void ui_glass_style(ui_glass_style_t *st, float dark, lv_color_t tint, float tint_a);
 /** Menühintergrund aus dem angezeigten Cover (NULL, solange keiner da ist). */
 const lv_image_dsc_t *ui_glass_backdrop(void);
@@ -395,6 +402,9 @@ int *ui_brightness_cfg(void);
 int *ui_standby_cfg(void);
 /** Letzte Akkumessung (alle BATT_POLL_MS); false = kein Akku-Chip oder noch keine gültige Messung. */
 bool ui_battery_last(ui_battery_t *out);
+/** Akkusymbol tiefer setzen (Oberkante y), solange ein Screen mit Ring am Rand sichtbar ist: in jedem Takt
+ *  aufrufen, ohne Aufruf kehrt es nach kurzer Zeit an den Rand zurück. */
+void ui_battery_place(int32_t y);
 void scr_actions_create(lv_obj_t *parent);
 /** Menü in einen anderen Behälter hängen (mehrere Apps: über allen Apps); legt es bei Bedarf an. */
 void scr_actions_set_parent(lv_obj_t *parent);

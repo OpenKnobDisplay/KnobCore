@@ -162,6 +162,16 @@ void ui_glass_place_on(ui_glass_t *g, const uint8_t *bg, uint32_t bg_seq, int32_
     place(g, bg, 1, bg_seq | 0x80000000u, x0, y0, w, h, radius, st, opa); /* eigener Nummernkreis */
 }
 
+void ui_glass_place_frost(ui_glass_t *g, const uint8_t *frost, uint32_t seq, int32_t x0, int32_t y0, int32_t w,
+                          int32_t h, int32_t radius, const ui_glass_style_t *st, float opa)
+{
+    if (opa <= 0.01f || w < 4 || h < 4 || !frost) {
+        ui_glass_hide(g);
+        return;
+    }
+    place(g, frost, UI_GLASS_FROST_SCALE, seq | 0x40000000u, x0, y0, w, h, radius, st, opa); /* eigener Nummernkreis */
+}
+
 /* src ist (UI_D / div)² groß */
 static void place(ui_glass_t *g, const uint8_t *src, int div, uint32_t seq, int32_t x0, int32_t y0, int32_t w,
                   int32_t h, int32_t radius, const ui_glass_style_t *st, float opa)

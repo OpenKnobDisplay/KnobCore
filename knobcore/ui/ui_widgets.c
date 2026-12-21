@@ -169,8 +169,8 @@ void ui_header_create(ui_header_t *h, lv_obj_t *parent)
 {
     h->title = ui_label(parent, 19, UI_FONT_SEMIBOLD, UI_COL_LIGHT);
     h->subtitle = ui_label(parent, 15, UI_FONT_REGULAR, UI_COL_GREY);
-    ui_label_center(h->title, 38, 14, false);
-    ui_label_center(h->subtitle, 64, 40, false);
+    ui_label_center(h->title, 38 + h->dy, 14, false);
+    ui_label_center(h->subtitle, 64 + h->dy, 40, false);
     for (int i = 0; i < 8; i++) {
         h->dots[i] = ui_plain(parent);
         lv_obj_set_size(h->dots[i], 7, 7);
@@ -184,14 +184,25 @@ void ui_header_set(ui_header_t *h, const char *title, const char *subtitle, int 
     ui_text(h->title, title);
     ui_text(h->subtitle, subtitle ? subtitle : "");
     lv_obj_set_hidden(h->subtitle, !subtitle || !subtitle[0]);
-    int32_t y = subtitle && subtitle[0] ? 90 : 72;
+    int32_t y = (subtitle && subtitle[0] ? 90 : 72) + h->dy;
+    /* höchstens 8 Punkte: bei mehr Seiten ein Fenster, das der aktuellen Seite folgt */
+    int n = pages > 8 ? 8 : pages, first = 0;
+    if (pages > 8) {
+        first = page - 3;
+        if (first < 0) first = 0;
+        if (first > pages - 8) first = pages - 8;
+    }
     for (int i = 0; i < 8; i++) {
-        bool on = pages >= 2 && i < pages;
+        bool on = pages >= 2 && i < n;
         lv_obj_set_hidden(h->dots[i], !on);
         if (!on) continue;
-        int32_t x = UI_R + (int32_t)((i - (pages - 1) / 2.0f) * 16);
-        lv_obj_set_pos(h->dots[i], x - 3, y - 3);
-        ui_bg(h->dots[i], i == page ? ui_accent() : lv_color_make(70, 70, 76));
+        int p = first + i;
+        bool more = (i == 0 && first > 0) || (i == n - 1 && first + n < pages); /* dahinter liegen weitere */
+        int32_t d = more ? 5 : 7;
+        int32_t x = UI_R + (int32_t)((i - (n - 1) / 2.0f) * 16);
+        lv_obj_set_size(h->dots[i], d, d);
+        lv_obj_set_pos(h->dots[i], x - d / 2, y - d / 2);
+        ui_bg(h->dots[i], p == page ? ui_accent() : lv_color_make(70, 70, 76));
     }
 }
 

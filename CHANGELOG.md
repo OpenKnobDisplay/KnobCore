@@ -14,6 +14,10 @@ All notable changes to KnobCore are listed here. The format follows
 - Board component for the Waveshare ESP32-P4 Knob (`boards/waveshare_esp32p4_knob`) with
   `knob_start()`, and the patched esp-extconn copy (`components/esp-extconn`).
 - App switcher (`ui_apps`) for firmware with several apps, with splash screen and Settings app.
+- `ui_battery_place()`: screens with a ring at the edge move the battery icon inside the ring.
+- Header: offset `dy` for apps that need it lower; with more than 8 pages the dots show a window that follows
+  the current page (smaller dots at the edge when more pages follow).
+- `ui_glass_place_frost()`: glass over a fixed frost, so an app can keep one ready surface per colour.
 - The board fixes the PPA freeze with a rotated screen (ESP32-P4 erratum DIG-734) itself, without
   replacing the ESP-IDF driver (`PPA-DIG734.md`).
 - Translations: under ESP-IDF the core picks up the `lang/` folder of every component; on the PC,

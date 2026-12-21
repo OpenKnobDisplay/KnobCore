@@ -56,6 +56,9 @@ static lv_obj_t *s_batt, *s_batt_fill, *s_upd_dot; /* s_upd_dot: Update bereit (
 static ui_battery_view_t s_batt_view;
 static uint32_t s_batt_t;
 static bool s_batt_polled, s_batt_armed = true;
+static int32_t s_batt_y = BATT_Y, s_batt_req_y; /* Lage oben; Wunsch eines Screens mit Ring */
+static uint32_t s_batt_req_t;
+#define BATT_PLACE_HOLD_MS 300 /* so lange gilt ein Wunsch ohne neuen Aufruf */
 
 
 /* ------------------------------------------------------------------ Hilfen */
@@ -488,6 +491,12 @@ static int s_batt_percent = 100; /* letzter Ladestand (100 ohne Akku oder ohne M
 static ui_battery_t s_batt_last;  /* letzte Messung für die Einstellung „Akku“ */
 static bool s_batt_ok;
 
+void ui_battery_place(int32_t y)
+{
+    s_batt_req_y = y > BATT_Y ? y : BATT_Y;
+    s_batt_req_t = lv_tick_get() | 1; /* 0 heißt „nie“ */
+}
+
 bool ui_battery_last(ui_battery_t *out)
 {
     *out = s_batt_last;
@@ -525,6 +534,12 @@ static void step_battery(uint32_t now)
         }
         s_batt_view = v;
     }
+    /* Lage: tiefer, solange ein Screen mit Ring darum bittet */
+    int32_t y = s_batt_req_t && lv_tick_diff(now, s_batt_req_t) < BATT_PLACE_HOLD_MS ? s_batt_req_y : BATT_Y;
+    if (y != s_batt_y) {
+        s_batt_y = y;
+        lv_obj_set_y(s_batt, y);
+    }
     /* im Standby aus: steht sonst stundenlang an derselben Stelle (Einbrennen) */
     bool show = s_batt_view.show && !s_sleeping;
     if (lv_obj_is_hidden(s_batt) == show) lv_obj_set_hidden(s_batt, !show);
@@ -538,7 +553,7 @@ static void step_update_dot(void)
     if (show) {
         bool batt = !lv_obj_is_hidden(s_batt);
         lv_obj_set_pos(s_upd_dot, batt ? UI_R + (BATT_W + 3) / 2 + 6 : UI_R - UPD_DOT / 2,
-                       BATT_Y + (BATT_H - UPD_DOT) / 2);
+                       s_batt_y + (BATT_H - UPD_DOT) / 2);
         ui_bg(s_upd_dot, s_accent_shown);
     }
     if (lv_obj_is_hidden(s_upd_dot) == show) lv_obj_set_hidden(s_upd_dot, !show);
