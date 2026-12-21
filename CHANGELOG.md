@@ -14,7 +14,6 @@ All notable changes to KnobCore are listed here. The format follows
 - Board component for the Waveshare ESP32-P4 Knob (`boards/waveshare_esp32p4_knob`) with
   `knob_start()`, and the patched esp-extconn copy (`components/esp-extconn`).
 - App switcher (`ui_apps`) for firmware with several apps, with splash screen and Settings app.
-- `ui_battery_place()`: screens with a ring at the edge move the battery icon inside the ring.
 - Header: offset `dy` for apps that need it lower; with more than 8 pages the dots show a window that follows
   the current page (smaller dots at the edge when more pages follow).
 - `ui_glass_place_frost()`: glass over a fixed frost, so an app can keep one ready surface per colour.
@@ -22,6 +21,8 @@ All notable changes to KnobCore are listed here. The format follows
 - `ui_img_to_rgb565_fine()`: RGB565 conversion with error diffusion for smoother dark gradients.
 
 ### Changed
+- The battery icon sits at the bottom centre, inside every ring, and shows only for a few seconds after
+  start and after waking (always when low).
 - The standby clock wanders by at most 1 pixel per minute (burn-in protection) instead of jumping up to
   7 pixels.
 - The board fixes the PPA freeze with a rotated screen (ESP32-P4 erratum DIG-734) itself, without

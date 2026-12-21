@@ -402,9 +402,6 @@ int *ui_brightness_cfg(void);
 int *ui_standby_cfg(void);
 /** Letzte Akkumessung (alle BATT_POLL_MS); false = kein Akku-Chip oder noch keine gültige Messung. */
 bool ui_battery_last(ui_battery_t *out);
-/** Akkusymbol tiefer setzen (Oberkante y), solange ein Screen mit Ring am Rand sichtbar ist: in jedem Takt
- *  aufrufen, ohne Aufruf kehrt es nach kurzer Zeit an den Rand zurück. */
-void ui_battery_place(int32_t y);
 void scr_actions_create(lv_obj_t *parent);
 /** Menü in einen anderen Behälter hängen (mehrere Apps: über allen Apps); legt es bei Bedarf an. */
 void scr_actions_set_parent(lv_obj_t *parent);

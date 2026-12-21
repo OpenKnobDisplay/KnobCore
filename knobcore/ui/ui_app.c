@@ -33,7 +33,10 @@
 #define BATT_POLL_MS 1000 /* so oft den Akkustand lesen (I2C, ~0,2 ms); USB an/ab wirkt so binnen 1 s auf die Helligkeit */
 #define BATT_W       24   /* Gehäuse ohne Pluspol */
 #define BATT_H       12
-#define BATT_Y       9
+#define BATT_Y       (UI_D - 34) /* unten in der Mitte: innerhalb der Ringe, in HomeKnob in der Lücke des Rings */
+#define BATT_SHOW_MS 4000       /* nach Start und Aufwecken so lange zeigen, dann ausblenden (niedrig: immer) */
+#define BATT_FADE    6.0f       /* Ein-/Ausblenden: Anteil je Sekunde */
+#define UPD_Y        9          /* Punkt „Update bereit“: oben in der Mitte */
 #define UPD_DOT      8    /* Punkt „Update bereit“ */
 #define BATT_COL_LOW lv_color_make(255, 90, 80)
 
@@ -56,9 +59,8 @@ static lv_obj_t *s_batt, *s_batt_fill, *s_upd_dot; /* s_upd_dot: Update bereit (
 static ui_battery_view_t s_batt_view;
 static uint32_t s_batt_t;
 static bool s_batt_polled, s_batt_armed = true;
-static int32_t s_batt_y = BATT_Y, s_batt_req_y; /* Lage oben; Wunsch eines Screens mit Ring */
-static uint32_t s_batt_req_t;
-#define BATT_PLACE_HOLD_MS 300 /* so lange gilt ein Wunsch ohne neuen Aufruf */
+static uint32_t s_batt_until, s_batt_last_t; /* sichtbar bis; letzter Takt (Ausblenden) */
+static float s_batt_opa;
 
 
 /* ------------------------------------------------------------------ Hilfen */
@@ -275,6 +277,7 @@ bool ui_wake(void)
         s_sleeping = false;
         update_power_save();
         s_sleep_view = 0;
+        s_batt_until = (lv_tick_get() + BATT_SHOW_MS) | 1; /* Akkusymbol kurz zeigen */
         scr_standby_show(-1, true); /* Uhr blendet über die App aus */
         if (s_mod->wake) s_mod->wake();
         return false;
@@ -491,12 +494,6 @@ static int s_batt_percent = 100; /* letzter Ladestand (100 ohne Akku oder ohne M
 static ui_battery_t s_batt_last;  /* letzte Messung für die Einstellung „Akku“ */
 static bool s_batt_ok;
 
-void ui_battery_place(int32_t y)
-{
-    s_batt_req_y = y > BATT_Y ? y : BATT_Y;
-    s_batt_req_t = lv_tick_get() | 1; /* 0 heißt „nie“ */
-}
-
 bool ui_battery_last(ui_battery_t *out)
 {
     *out = s_batt_last;
@@ -534,26 +531,29 @@ static void step_battery(uint32_t now)
         }
         s_batt_view = v;
     }
-    /* Lage: tiefer, solange ein Screen mit Ring darum bittet */
-    int32_t y = s_batt_req_t && lv_tick_diff(now, s_batt_req_t) < BATT_PLACE_HOLD_MS ? s_batt_req_y : BATT_Y;
-    if (y != s_batt_y) {
-        s_batt_y = y;
-        lv_obj_set_y(s_batt, y);
-    }
-    /* im Standby aus: steht sonst stundenlang an derselben Stelle (Einbrennen) */
-    bool show = s_batt_view.show && !s_sleeping;
+    /* Nur kurz nach Start und Aufwecken, bei niedrigem Stand immer; weich ein- und ausblenden.
+     * Im Standby aus: steht sonst stundenlang an derselben Stelle (Einbrennen). */
+    if (!s_batt_until) s_batt_until = (now + BATT_SHOW_MS) | 1; /* Start */
+    bool want = s_batt_view.show && !s_sleeping &&
+                (s_batt_view.low || (int32_t)(s_batt_until - now) > 0);
+    float dt = s_batt_last_t ? (float)lv_tick_diff(now, s_batt_last_t) / 1000.0f : 0;
+    s_batt_last_t = now;
+    float goal = want ? 1.0f : 0.0f;
+    if (s_batt_opa < goal) s_batt_opa = fminf(goal, s_batt_opa + dt * BATT_FADE);
+    else if (s_batt_opa > goal) s_batt_opa = fmaxf(goal, s_batt_opa - dt * BATT_FADE);
+    if (s_sleeping) s_batt_opa = 0;
+    bool show = s_batt_opa > 0.01f;
     if (lv_obj_is_hidden(s_batt) == show) lv_obj_set_hidden(s_batt, !show);
+    if (show) ui_opa(s_batt, s_batt_opa);
 }
 
-/* Update bereit: kleiner Punkt in der Akzentfarbe oben auf der Wiedergabe (rechts neben dem Akkusymbol,
- * ohne Akkusymbol mittig), bis installiert ist. Im Standby aus (Einbrennen). */
+/* Update bereit: kleiner Punkt in der Akzentfarbe oben mittig auf der Wiedergabe, bis installiert ist.
+ * Im Standby aus (Einbrennen). */
 static void step_update_dot(void)
 {
     bool show = scr_opts_update_ready() && !s_sleeping && (!s_mod->at_home || s_mod->at_home());
     if (show) {
-        bool batt = !lv_obj_is_hidden(s_batt);
-        lv_obj_set_pos(s_upd_dot, batt ? UI_R + (BATT_W + 3) / 2 + 6 : UI_R - UPD_DOT / 2,
-                       s_batt_y + (BATT_H - UPD_DOT) / 2);
+        lv_obj_set_pos(s_upd_dot, UI_R - UPD_DOT / 2, UPD_Y);
         ui_bg(s_upd_dot, s_accent_shown);
     }
     if (lv_obj_is_hidden(s_upd_dot) == show) lv_obj_set_hidden(s_upd_dot, !show);
