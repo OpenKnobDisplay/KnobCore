@@ -354,7 +354,9 @@ static const char *opt_label(const ui_opt_t *o)
 
 static void opt_text(const ui_opt_t *o, int v, char *buf, size_t n)
 {
-    if (o->id == O_BATTERY) {
+    if (o->text) {
+        snprintf(buf, n, "%s", o->text(v));
+    } else if (o->id == O_BATTERY) {
         battery_text(v, buf, n);
     } else if (o->id == O_VERSION) {
         snprintf(buf, n, "%s", s_version ? s_version : TR("Simulator"));
@@ -626,7 +628,7 @@ void scr_opts_render(const char *title, const char *subtitle, const char *key, c
     const ui_opt_t *o = &opts[sel];
     ui_text(s_hint, ui_editing == o->label ? TR("Drehen · Tippen beendet")
                     : o->kind == OPT_BOOL  ? TR("Tippen schaltet um")
-                    : o->kind == OPT_INFO  ? TR("Nur Anzeige")
+                    : o->kind == OPT_INFO  ? (o->hint ? o->hint() : TR("Nur Anzeige"))
                     : o->kind == OPT_ACTION && o->id == O_WIFI ? TR("Tippen richtet ein")
                     : o->id == O_UPDATE ? update_hint()
                     : o->id == O_RESET ? (!s_factory_reset ? TR("Nur am Gerät")

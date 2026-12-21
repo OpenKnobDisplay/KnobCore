@@ -219,7 +219,8 @@ typedef struct ui_opt_s {
     int (*get)(void);      /* statt val: Wert berechnen */
     void (*set)(int v);    /* statt val: Wert setzen (selbst speichern bzw. senden) */
     void (*tap)(void);     /* OPT_ACTION: Antippen */
-    const char *(*hint)(void); /* Hinweiszeile statt der üblichen („Antippen, dann drehen“ …) */
+    const char *(*hint)(void); /* Hinweiszeile statt der üblichen („Antippen, dann drehen“, „Nur Anzeige“ …) */
+    const char *(*text)(int v); /* Anzeigetext statt der Zahl (z. B. „Verbunden“ bei OPT_INFO); NULL = Zahl */
 } ui_opt_t;
 
 /* Kennungen der Geräte-Einstellungen (scr_opts.c); Module ordnen ihre Einträge davor ein */
