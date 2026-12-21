@@ -6,9 +6,9 @@
 # (SoKnob: main/sk_extram.lf). Voraussetzung: CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y.
 # Neue Datei in ui/: hier eintragen.
 #
-# Archiv „*“: Der Name der Bibliothek hängt davon ab, wie eine App KnobCore einbindet (libknobcore.a,
-# über den Komponenten-Manager libtimo-g__knobcore.a). Mit einem festen Namen griff die Regel nach der
-# Umstellung nicht mehr (12 KB zurück im internen RAM). Die Dateinamen unten sind eindeutig.
+# Der Name der Bibliothek hängt davon ab, wie eine App KnobCore einbindet: libknobcore.a (lokaler Ordner)
+# oder libtimo-g__knobcore.a (Komponenten-Manager). Deshalb steht die Liste für beide Namen da; mit nur
+# einem griff die Regel nach der Umstellung nicht mehr (12 KB zurück im internen RAM).
 
 [scheme:knob_bss_extram]
 entries:
@@ -16,7 +16,30 @@ entries:
   common -> extern_ram
 
 [mapping:knobcore_ui_extram]
-archive: *
+archive: libknobcore.a
+entries:
+  scr_actions (knob_bss_extram)
+  scr_opts (knob_bss_extram)
+  scr_standby (knob_bss_extram)
+  scr_wifi (knob_bss_extram)
+  ui_app (knob_bss_extram)
+  ui_battery (knob_bss_extram)
+  ui_button (knob_bss_extram)
+  ui_cube (knob_bss_extram)
+  ui_debug (knob_bss_extram)
+  ui_gesture (knob_bss_extram)
+  ui_glass (knob_bss_extram)
+  ui_glassproc (knob_bss_extram)
+  ui_icons (knob_bss_extram)
+  ui_imgproc (knob_bss_extram)
+  ui_lists (knob_bss_extram)
+  ui_script (knob_bss_extram)
+  ui_settings (knob_bss_extram)
+  ui_theme (knob_bss_extram)
+  ui_widgets (knob_bss_extram)
+
+[mapping:knobcore_ui_extram_managed]
+archive: libtimo-g__knobcore.a
 entries:
   scr_actions (knob_bss_extram)
   scr_opts (knob_bss_extram)
