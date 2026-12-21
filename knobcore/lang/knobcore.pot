@@ -207,6 +207,10 @@ msgstr ""
 msgid "Einrichtung"
 msgstr ""
 
+#: ui/ui_apps.c
+msgid "Einstellungen"
+msgstr ""
+
 #: ui/scr_opts.c
 msgid "Erneut tippen löscht alles"
 msgstr ""
@@ -305,6 +309,10 @@ msgstr ""
 
 #: ui/scr_wifi.c
 msgid "Keine Adresse vom Router"
+msgstr ""
+
+#: ui/ui_apps.c
+msgid "Keine Einstellungen"
 msgstr ""
 
 #: ui/scr_opts.c
@@ -467,6 +475,10 @@ msgstr ""
 msgid "Tippen wählt · Wischen schließt"
 msgstr ""
 
+#: ui/ui_apps.c
+msgid "Tippen öffnet"
+msgstr ""
+
 #: ui/scr_opts.c
 msgid "Tippen, dann bestätigen"
 msgstr ""
@@ -541,4 +553,12 @@ msgstr ""
 
 #: ui/scr_wifi.c
 msgid "WLAN einrichten"
+msgstr ""
+
+#: ui/ui_apps.c
+msgid "Öffnen"
+msgstr ""
+
+#: ui/ui_apps.c
+msgid "‹ Einstellungen"
 msgstr ""

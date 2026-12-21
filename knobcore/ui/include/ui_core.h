@@ -205,7 +205,7 @@ typedef enum {
     OPT_ACTION, /* Anzeige wie Auswahl, Antippen löst etwas aus (Spotify verbinden) */
 } ui_opt_kind_t;
 
-typedef struct {
+typedef struct ui_opt_s {
     int id; /* Kennung: Geräte-Einstellungen O_…, Module eigene ab 200 */
     const char *label;
     ui_opt_kind_t kind;
@@ -235,6 +235,15 @@ const ui_opt_t *ui_device_opts(int *n, bool open);
 void scr_opts_set_hide_others(void (*fn)(void));
 /** Kopfzeile, in die Wertelisten ihren Titel schreiben (gemeinsame Kopfzeile des Behälters). */
 void scr_opts_set_header(struct ui_header_s *h);
+/** Wem die Wertelisten gerade gehören (Behälter, andere Ansichten, Kopfzeile). Mit mehreren Apps
+ *  (ui_apps.c) leiht sich die App „Einstellungen“ sie aus und gibt sie danach zurück. */
+typedef struct {
+    lv_obj_t *parent;
+    void (*hide_others)(void);
+    struct ui_header_s *header;
+} scr_opts_owner_t;
+void scr_opts_owner_get(scr_opts_owner_t *o);
+void scr_opts_owner_set(const scr_opts_owner_t *o); /* hängt die Wertelisten in o->parent um */
 
 /** Angezeigte Akzentfarbe (gleitet zur Farbe des Inhalts, Rahmen). */
 lv_color_t ui_accent(void);
@@ -386,6 +395,8 @@ int *ui_standby_cfg(void);
 /** Letzte Akkumessung (alle BATT_POLL_MS); false = kein Akku-Chip oder noch keine gültige Messung. */
 bool ui_battery_last(ui_battery_t *out);
 void scr_actions_create(lv_obj_t *parent);
+/** Menü in einen anderen Behälter hängen (mehrere Apps: über allen Apps); legt es bei Bedarf an. */
+void scr_actions_set_parent(lv_obj_t *parent);
 
 void scr_opts_render(const char *title, const char *subtitle, const char *key, const ui_opt_t *opts, int n,
                      int pages, int page, const char *empty, uint32_t now, float dt);

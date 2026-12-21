@@ -698,6 +698,11 @@ bool ui_init(const ui_config_t *cfg)
 
 void ui_input_button(ui_btn_event_t ev)
 {
+    /* Mehrere Apps: der Umschalter entscheidet zuerst (App-Auswahl); ein offenes Menü bestätigt immer */
+    if (ev != UI_BTN_NONE && !scr_actions_open_now() && s_mod->button && s_mod->button((int)ev)) {
+        ui_dirty();
+        return;
+    }
     switch (ev) {
     case UI_BTN_CLICK: /* wie beim Handy: Bildschirm aus bzw. ganz aufwecken */
         if (scr_actions_open_now()) {

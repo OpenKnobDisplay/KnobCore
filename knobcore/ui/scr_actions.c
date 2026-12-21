@@ -44,6 +44,16 @@ static void opa_cb(void *obj, int32_t v)
     lv_obj_set_style_opa(obj, (lv_opa_t)v, 0);
 }
 
+void scr_actions_set_parent(lv_obj_t *parent)
+{
+    if (!s_root) {
+        scr_actions_create(parent);
+        return;
+    }
+    s_parent = parent;
+    lv_obj_set_parent(s_root, parent);
+}
+
 void scr_actions_create(lv_obj_t *parent)
 {
     s_parent = parent;

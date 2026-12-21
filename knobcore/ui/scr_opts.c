@@ -469,6 +469,20 @@ void scr_opts_set_header(ui_header_t *h)
     s_header = h;
 }
 
+void scr_opts_owner_get(scr_opts_owner_t *o)
+{
+    o->parent = s_root ? lv_obj_get_parent(s_root) : NULL;
+    o->hide_others = s_hide_others;
+    o->header = s_header;
+}
+
+void scr_opts_owner_set(const scr_opts_owner_t *o)
+{
+    if (s_root && o->parent && lv_obj_get_parent(s_root) != o->parent) lv_obj_set_parent(s_root, o->parent);
+    s_hide_others = o->hide_others;
+    s_header = o->header;
+}
+
 void scr_opts_hide(void)
 {
     lv_obj_set_hidden(s_root, true);

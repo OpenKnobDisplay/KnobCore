@@ -207,6 +207,10 @@ msgstr "Dynamic"
 msgid "Einrichtung"
 msgstr "Setup"
 
+#: ui/ui_apps.c
+msgid "Einstellungen"
+msgstr "Settings"
+
 #: ui/scr_opts.c
 msgid "Erneut tippen löscht alles"
 msgstr "Tap again to erase all"
@@ -306,6 +310,10 @@ msgstr "No battery"
 #: ui/scr_wifi.c
 msgid "Keine Adresse vom Router"
 msgstr "No address from router"
+
+#: ui/ui_apps.c
+msgid "Keine Einstellungen"
+msgstr "No settings"
 
 #: ui/scr_opts.c
 msgid "Keine Update-Adresse"
@@ -467,6 +475,10 @@ msgstr "Tap to search"
 msgid "Tippen wählt · Wischen schließt"
 msgstr "Tap selects · swipe closes"
 
+#: ui/ui_apps.c
+msgid "Tippen öffnet"
+msgstr "Tap to open"
+
 #: ui/scr_opts.c
 msgid "Tippen, dann bestätigen"
 msgstr "Tap, then confirm"
@@ -542,3 +554,11 @@ msgstr "Wi-Fi"
 #: ui/scr_wifi.c
 msgid "WLAN einrichten"
 msgstr "Set up Wi-Fi"
+
+#: ui/ui_apps.c
+msgid "Öffnen"
+msgstr "Open"
+
+#: ui/ui_apps.c
+msgid "‹ Einstellungen"
+msgstr "‹ Settings"

@@ -6,9 +6,9 @@
  *
  * Der Rahmen (ui_app.c) kümmert sich um alles, was zum Gerät gehört: Takt, Helligkeit, Dimmen, Standby
  * mit Uhr, Akku, Hinweise, Gehäusetaste, Sparen, WLAN-Einrichtung, Einstellungsspeicher. Was auf dem
- * Display läuft, liefert ein Modul. In SoKnob ist das die App SoKnob (sok_app.c); ein Rahmenprogramm mit
- * mehreren Apps reicht stattdessen sein eigenes Modul herein (ui_config_t.module), etwa einen Umschalter,
- * der die Aufrufe an die gerade aktive App weitergibt.
+ * Display läuft, liefert ein Modul. In SoKnob ist das die App SoKnob (sok_app.c). Mit mehreren Apps
+ * (KnobOS) ist es der Umschalter aus ui_apps.h: Er gibt die Aufrufe an die gerade aktive App weiter und
+ * bringt die App-Auswahl und die App „Einstellungen“ mit.
  *
  * Vergleich mit Python: eine Klasse mit Methoden, die der Rahmen aufruft; hier eine Tabelle mit
  * Funktionszeigern. NULL heißt jeweils „nicht nötig“. Alle Aufrufe laufen im LVGL-Thread.
@@ -63,4 +63,20 @@ typedef struct ui_module_s {
     bool (*accent_hint)(lv_color_t *out);
     /* Die angezeigte Akzentfarbe hat sich geändert (gleitet weich zur neuen Farbe). */
     void (*accent_changed)(lv_color_t c);
+
+    /* Gehäusetaste (ui_btn_event_t aus ui.h), bevor der Rahmen sie auswertet; true = erledigt. Nur ein
+     * Umschalter mehrerer Apps braucht das (ui_apps.c); einzelne Apps lassen die Taste dem Rahmen. */
+    bool (*button)(int ev);
+
+    /* Nur mit mehreren Apps (ui_apps.h), sonst ungenutzt: */
+    /* App kommt nach vorn (true) oder tritt zurück (false). Ihr Behälter wird vom Umschalter ein- und
+     * ausgeblendet; Objekte außerhalb davon (z. B. eine Touch-Fläche auf lv_layer_top) blendet die App
+     * selbst aus. Eine zurückgetretene App bekommt tick(…, awake = false) und keine Eingaben. */
+    void (*show)(bool on);
+    /* Symbol für die App-Auswahl: Inhalt in parent zeichnen (rund, size × size px, Hintergrund setzt der
+     * Umschalter aus color). NULL = Initialen des Namens. */
+    void (*icon)(lv_obj_t *parent, int32_t size);
+    uint32_t color; /* Hintergrund des Symbols als 0xRRGGBB, 0 = Farbe aus dem Namen */
+    /* Einstellungen der App für die App „Einstellungen“ (ohne Geräte-Einstellungen). NULL = keine. */
+    const struct ui_opt_s *(*settings)(int *n);
 } ui_module_t;
