@@ -49,8 +49,9 @@ fest. Neuen Stand holen: `idf.py update-dependencies`. `app_main()` ruft dann nu
 (`knob_main.h`) mit dem Modul, dem Namen und dem eigenen Start der App.
 
 **PC (Simulator, Tests):** mit CMake `FetchContent` (`SOURCE_SUBDIR knobcore`); das liefert die
-Bibliotheken `knob_base`, `knob_i18n`, `knob_setup` und mit LVGL `knob_ui`. Übersetzungen der App nennt
-`KNOB_APP_LANG_DIR`.
+Bibliotheken `knob_base`, `knob_i18n`, `knob_setup` und mit LVGL `knob_ui`. Übersetzungen einer App meldet
+`knob_add_lang(<ordner>)` an (oder vorab `KNOB_APP_LANG_DIR`); unter ESP-IDF findet der Kern den Ordner
+`lang/` jeder Komponente von selbst.
 
 **Lokal am Kern entwickeln:** Die Umgebungsvariable `KNOBCORE_PATH` auf diese Arbeitskopie setzen. Die App
 nimmt dann (bei SoKnob eingebaut) die lokalen Komponenten statt der von GitHub.
@@ -68,4 +69,5 @@ python3 knobcore/tools/i18n.py core update
 
 Apache License 2.0, siehe [LICENSE](LICENSE). Schrift Inter: SIL Open Font License 1.1
 (`knobcore/fonts/OFL.txt`). esp-extconn: Apache-2.0, Espressif (geändert, siehe
-`components/esp-extconn/SOKNOB.md`). Unabhängiges Hobbyprojekt, nicht von Waveshare oder Espressif.
+`components/esp-extconn/SOKNOB.md`); eine Funktion des PPA-Treibers von ESP-IDF: Apache-2.0, Espressif
+(geändert, siehe `boards/waveshare_esp32p4_knob/PPA-DIG734.md`). Unabhängiges Hobbyprojekt, nicht von Waveshare oder Espressif.
