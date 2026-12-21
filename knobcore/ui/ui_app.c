@@ -178,7 +178,9 @@ void ui_power_menu(void)
     static const int args[2] = {0, 1};
     labels[0] = TR("Ausschalten");
     labels[1] = TR("Neu starten");
-    scr_actions_open(s_product, TR("Gerät"), "", labels, fns, args, 3);
+    /* Anzahl aus der Liste, nicht von Hand: mit 3 las das Menü über das Ende hinaus (dritter Eintrag mit
+     * altem Text oder „Text“, Tippen darauf rief eine ungültige Funktion auf) */
+    scr_actions_open(s_product, TR("Gerät"), "", labels, fns, args, (int)(sizeof labels / sizeof labels[0]));
 }
 
 /* ------------------------------------------------------------------ Schlafen und Wecken */
