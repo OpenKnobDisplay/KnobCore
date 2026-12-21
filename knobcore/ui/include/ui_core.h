@@ -248,6 +248,9 @@ void scr_opts_owner_set(const scr_opts_owner_t *o); /* hängt die Wertelisten in
 
 /** Angezeigte Akzentfarbe (gleitet zur Farbe des Inhalts, Rahmen). */
 lv_color_t ui_accent(void);
+/** Farbe, zu der die Akzentfarbe gerade gleitet. Für Glasflächen: Ihr Stil ändert sich so nur einmal statt
+ *  in jedem Bild des Übergangs (jede Änderung rechnet die Fläche neu). */
+lv_color_t ui_accent_target(void);
 /** Das Modul, das den Inhalt liefert (ui_module.h). */
 const struct ui_module_s *ui_module(void);
 
@@ -336,6 +339,9 @@ typedef struct {
 typedef struct {
     const uint8_t *(*frost)(void);
     const lv_image_dsc_t *(*backdrop)(void);
+    /* true: ein Frost-Puffer behält seinen Inhalt. Kommt ein früherer Puffer wieder, gelten Glasflächen, die
+     * für ihn gerechnet wurden, weiter (sonst wird bei jedem Wechsel neu gerechnet). */
+    bool stable;
 } ui_glass_source_t;
 void ui_glass_set_source(const ui_glass_source_t *src);
 

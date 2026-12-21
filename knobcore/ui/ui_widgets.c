@@ -251,7 +251,7 @@ void ui_pill_set(lv_obj_t *pill, const char *text, int32_t cx, int32_t cy)
     if (lv_obj_get_style_bg_opa(pill, 0) != bg) lv_obj_set_style_bg_opa(pill, bg, 0);
     if (glass) {
         ui_glass_style_t st;
-        ui_glass_style(&st, UI_GLASS_BUTTON_DARK, ui_accent(), UI_GLASS_BUTTON_TINT);
+        ui_glass_style(&st, UI_GLASS_BUTTON_DARK, ui_accent_target(), UI_GLASS_BUTTON_TINT);
         pd->glass.ox = cx - w / 2;
         pd->glass.oy = cy - h / 2;
         ui_glass_place(&pd->glass, cx - w / 2, cy - h / 2, w, h, h / 2, &st, 1);

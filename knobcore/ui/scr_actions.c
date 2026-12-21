@@ -109,7 +109,7 @@ static void layout(void)
     lv_obj_set_hidden(s_sel_bg, glass);
     if (glass) {
         ui_glass_style_t st;
-        ui_glass_style(&st, UI_GLASS_MENU_DARK, ui_accent(), UI_GLASS_MENU_TINT);
+        ui_glass_style(&st, UI_GLASS_MENU_DARK, ui_accent_target(), UI_GLASS_MENU_TINT);
         ui_glass_place_on(&s_sel_glass, s_frost, s_frost_seq, UI_R - 150, act_y(s_sel) - 24, 300, 48, 24, &st, 1);
     } else {
         ui_glass_hide(&s_sel_glass);

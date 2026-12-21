@@ -561,11 +561,16 @@ static void step_update_dot(void)
 
 /* ------------------------------------------------------------------ Takt */
 
+lv_color_t ui_accent_target(void)
+{
+    lv_color_t hint;
+    if (ui_cfg.accent == 0 && s_mod && s_mod->accent_hint && s_mod->accent_hint(&hint)) return hint;
+    return UI_COL_ACCENT;
+}
+
 static void step_accent(float dt)
 {
-    lv_color_t target = UI_COL_ACCENT;
-    lv_color_t hint;
-    if (ui_cfg.accent == 0 && s_mod->accent_hint && s_mod->accent_hint(&hint)) target = hint;
+    lv_color_t target = ui_accent_target();
     float t[3] = {target.red, target.green, target.blue}, k = 1 - expf(-dt * ACCENT_SPEED);
     for (int i = 0; i < 3; i++) {
         if (fabsf(t[i] - s_accent[i]) > 0.5f) s_accent[i] += (t[i] - s_accent[i]) * k;

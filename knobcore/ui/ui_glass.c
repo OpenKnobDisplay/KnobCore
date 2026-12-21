@@ -21,6 +21,27 @@
 static uint8_t *s_gradient;        /* Ersatz-Frost (RGB888, klein wie der Frost der Cover) */
 static uint8_t s_gradient_col[3];
 static uint32_t s_source_seq = 1;  /* ändert sich, wenn der Hintergrund wechselt */
+static uint32_t s_seq_next = 2;    /* nächste freie Nummer */
+
+/* Unveränderliche Quellen (ui_glass_source_t.stable): jeder Puffer behält seine Nummer */
+#define STABLE_N 16
+static struct {
+    const void *p;
+    uint32_t seq;
+} s_stable[STABLE_N];
+
+static uint32_t stable_seq(const void *p)
+{
+    for (int i = 0; i < STABLE_N; i++) {
+        if (s_stable[i].p == p) return s_stable[i].seq;
+    }
+    static int next;
+    s_stable[next].p = p;
+    s_stable[next].seq = s_seq_next++;
+    uint32_t seq = s_stable[next].seq;
+    next = (next + 1) % STABLE_N;
+    return seq;
+}
 static const void *s_source_id;
 
 bool ui_glass_on(void)
@@ -54,7 +75,7 @@ static const uint8_t *source(void)
     }
     if (src != s_source_id) {
         s_source_id = src;
-        s_source_seq++;
+        s_source_seq = s_src && s_src->stable && src != s_gradient ? stable_seq(src) : s_seq_next++;
     }
     return src;
 }

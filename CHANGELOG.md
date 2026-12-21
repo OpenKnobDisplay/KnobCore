@@ -21,6 +21,9 @@ All notable changes to KnobCore are listed here. The format follows
 - `ui_img_to_rgb565_fine()`: RGB565 conversion with error diffusion for smoother dark gradients.
 
 ### Changed
+- Glass cards, menus and buttons use the accent colour the screen is heading to, so they are rendered once
+  instead of in every frame of a colour change; a glass source can declare its frosts as stable
+  (`ui_glass_source_t.stable`), then cards rendered before stay valid when that background returns.
 - The battery icon sits at the bottom centre, inside every ring, and shows only for a few seconds after
   start and after waking (always when low).
 - Settings: "Wi-Fi" shows the device's IP address while connected.

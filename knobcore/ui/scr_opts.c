@@ -555,7 +555,7 @@ void scr_opts_render(const char *title, const char *subtitle, const char *key, c
     ui_color(s_hint, ui_dim());
     if (n > 0 && ui_glass_on()) {
         ui_glass_style_t st;
-        ui_glass_style(&st, ui_glass_lv()->sel_dark, ui_accent(), ui_glass_lv()->sel_tint);
+        ui_glass_style(&st, ui_glass_lv()->sel_dark, ui_accent_target(), ui_glass_lv()->sel_tint);
         ui_glass_place(&s_card, UI_R - 162, UI_R - 86, 324, 148, 34, &st, 1);
     } else {
         ui_glass_hide(&s_card);
