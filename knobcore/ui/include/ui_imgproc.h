@@ -42,6 +42,10 @@ void ui_img_resize(const uint8_t *src, int sw, int sh, uint8_t *dst, int dw, int
 
 /** RGB888 → RGB565, wahlweise mit feinem Raster gegen Farbstufen in weichen Verläufen. */
 void ui_img_to_rgb565(const uint8_t *src, int w, int h, uint16_t *dst, bool dither);
+/** RGB888 → RGB565 mit Fehlerverteilung (Floyd-Steinberg, Zeilen im Wechsel): glättet dunkle, weiche Verläufe
+ *  deutlich besser als das Raster, kostet aber etwas mehr Rechenzeit (einmal beim Vorab-Rechnen). Braucht
+ *  2 × (w + 2) × 3 int16 Hilfsspeicher; ohne Speicher fällt es auf das Raster zurück. */
+void ui_img_to_rgb565_fine(const uint8_t *src, int w, int h, uint16_t *dst);
 
 /** Helligkeit eines RGB888-Bilds (0…1), hell gewichtet: Mittel aus Durchschnitt und 90-%-Wert, damit
  *  große helle Flächen nicht im Durchschnitt untergehen. Jedes step-te Pixel wird gezählt. */

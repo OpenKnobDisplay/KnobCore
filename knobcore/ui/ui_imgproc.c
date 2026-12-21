@@ -10,6 +10,8 @@
 #include "ui_imgproc.h"
 
 #include <math.h>
+#include <string.h>
+#include <stdlib.h>
 #include <stddef.h>
 
 static inline uint16_t rgb565(unsigned r, unsigned g, unsigned b)
@@ -282,6 +284,53 @@ void ui_img_to_rgb565(const uint8_t *src, int w, int h, uint16_t *dst, bool dith
             dst[(size_t)y * w + x] = rgb565((unsigned)r, (unsigned)g, (unsigned)b);
         }
     }
+}
+
+/* 8 Bit → n Bit (5 oder 6) und zurück, gerundet */
+static inline int q_level(int v, int bits)
+{
+    int max = (1 << bits) - 1, q = (v * max + 127) / 255;
+    return q < 0 ? 0 : q > max ? max : q;
+}
+
+static inline int q_back(int q, int bits)
+{
+    return bits == 5 ? (q << 3) | (q >> 2) : (q << 2) | (q >> 4);
+}
+
+void ui_img_to_rgb565_fine(const uint8_t *src, int w, int h, uint16_t *dst)
+{
+    /* Fehler der aktuellen und der nächsten Zeile, je Kanal, mit einem Pixel Rand links und rechts;
+     * in 1/16 (Gewichte 7, 3, 5, 1) */
+    int16_t *err = calloc((size_t)2 * (w + 2) * 3, sizeof *err);
+    if (!err) {
+        ui_img_to_rgb565(src, w, h, dst, true);
+        return;
+    }
+    static const int BITS[3] = {5, 6, 5};
+    for (int y = 0; y < h; y++) {
+        int16_t *cur = err + (size_t)(y & 1) * (w + 2) * 3, *nxt = err + (size_t)((y + 1) & 1) * (w + 2) * 3;
+        memset(nxt, 0, (size_t)(w + 2) * 3 * sizeof *nxt);
+        bool rev = y & 1; /* Zeilen im Wechsel: keine Schlieren in eine Richtung */
+        for (int i = 0; i < w; i++) {
+            int x = rev ? w - 1 - i : i, d = rev ? -1 : 1;
+            const uint8_t *p = src + ((size_t)y * w + x) * 3;
+            int q[3];
+            for (int c = 0; c < 3; c++) {
+                int e16 = cur[(x + 1) * 3 + c];
+                int v = p[c] + (e16 >= 0 ? (e16 + 8) / 16 : -((-e16 + 8) / 16)); /* symmetrisch runden */
+                v = v < 0 ? 0 : v > 255 ? 255 : v;
+                q[c] = q_level(v, BITS[c]);
+                int e = v - q_back(q[c], BITS[c]);
+                cur[(x + 1 + d) * 3 + c] += (int16_t)(e * 7);
+                nxt[(x + 1 - d) * 3 + c] += (int16_t)(e * 3);
+                nxt[(x + 1) * 3 + c] += (int16_t)(e * 5);
+                nxt[(x + 1 + d) * 3 + c] += (int16_t)e;
+            }
+            dst[(size_t)y * w + x] = (uint16_t)((q[0] << 11) | (q[1] << 5) | q[2]);
+        }
+    }
+    free(err);
 }
 
 void ui_img_vgrad_rgb565(const uint8_t top[3], const uint8_t bottom[3], int w, int h, uint16_t *dst)

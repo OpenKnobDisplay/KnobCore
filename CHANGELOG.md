@@ -19,6 +19,7 @@ All notable changes to KnobCore are listed here. The format follows
   the current page (smaller dots at the edge when more pages follow).
 - `ui_glass_place_frost()`: glass over a fixed frost, so an app can keep one ready surface per colour.
 - Waking from the standby clock fades the clock out over the app instead of cutting.
+- `ui_img_to_rgb565_fine()`: RGB565 conversion with error diffusion for smoother dark gradients.
 
 ### Changed
 - The standby clock wanders by at most 1 pixel per minute (burn-in protection) instead of jumping up to
