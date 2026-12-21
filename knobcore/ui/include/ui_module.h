@@ -73,10 +73,10 @@ typedef struct ui_module_s {
      * ausgeblendet; Objekte außerhalb davon (z. B. eine Touch-Fläche auf lv_layer_top) blendet die App
      * selbst aus. Eine zurückgetretene App bekommt tick(…, awake = false) und keine Eingaben. */
     void (*show)(bool on);
-    /* Symbol für die App-Auswahl: Inhalt in parent zeichnen (rund, size × size px, Hintergrund setzt der
-     * Umschalter aus color). NULL = Initialen des Namens. */
+    /* Symbol für die App-Auswahl: in parent zeichnen (rund, size × size px), am besten auf
+     * ui_apps_icon_base() (ui_apps.h), damit alle Symbole zusammenpassen. NULL = Initialen des Namens. */
     void (*icon)(lv_obj_t *parent, int32_t size);
-    uint32_t color; /* Hintergrund des Symbols als 0xRRGGBB, 0 = Farbe aus dem Namen */
+    uint32_t color; /* Farbe der App als 0xRRGGBB (Initialen ohne eigenes Symbol), 0 = aus dem Namen */
     /* Einstellungen der App für die App „Einstellungen“ (ohne Geräte-Einstellungen). NULL = keine. */
     const struct ui_opt_s *(*settings)(int *n);
 } ui_module_t;
