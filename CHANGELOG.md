@@ -18,6 +18,17 @@ All notable changes to KnobCore are listed here. The format follows
   replacing the ESP-IDF driver (`PPA-DIG734.md`).
 - Translations: under ESP-IDF the core picks up the `lang/` folder of every component; on the PC,
   `knob_add_lang()` registers an app's catalog.
+- Glass design without a cover: menus get a soft, dark backdrop in the accent color (two light spots
+  instead of a plain gradient); glass cards refract it.
+- App picker: each icon has its own glowing ring that fades between apps instead of one ring travelling
+  around the circle (looked like several rings when turning fast). Turning fast starts a roulette: a
+  ball with a trail runs in a groove at the rim at the speed of the ring, then rolls out and always
+  lands on the next app.
+- Settings app: glass backdrop like the app menus; swipe right goes back (sub-page → overview → app
+  picker), swiping up or down scrolls the list.
+
+### Changed
+- App icons: dark disc with a light top-to-bottom gradient and a fine bright rim.
 
 ### Fixed
 - Side-button menu: no third entry beyond the list, app icon instead of initials, hint line not cut off.

@@ -10,9 +10,9 @@
  *   - App-Auswahl: Symbole gleichmäßig im Kreis (zwei Apps: 12 und 6 Uhr), der Ring oder der Finger am
  *     Rand wählt, Tippen auf ein Symbol öffnet es, Tippen in die Mitte die gewählte App;
  *   - App „Einstellungen“: Geräte-Einstellungen und je App eine Unterseite (ui_module_t.settings).
- * Gehäusetaste wie bei watchOS: in einer App → App-Auswahl, in der Auswahl → Uhr (Standby), auf der
+ * Gehäusetaste: in einer App → App-Auswahl, in der Auswahl → Uhr (Standby), auf der
  * Uhr → App-Auswahl. Halten bleibt das Menü Ausschalten/Neu starten. Öffnen zoomt ins Symbol hinein,
- * zurück zur Auswahl zoomt aus ihm heraus (wie watchOS).
+ * zurück zur Auswahl zoomt aus ihm heraus.
  */
 #pragma once
 
