@@ -18,6 +18,11 @@ All notable changes to KnobCore are listed here. The format follows
 - Header: offset `dy` for apps that need it lower; with more than 8 pages the dots show a window that follows
   the current page (smaller dots at the edge when more pages follow).
 - `ui_glass_place_frost()`: glass over a fixed frost, so an app can keep one ready surface per colour.
+- Waking from the standby clock fades the clock out over the app instead of cutting.
+
+### Changed
+- The standby clock wanders by at most 1 pixel per minute (burn-in protection) instead of jumping up to
+  7 pixels.
 - The board fixes the PPA freeze with a rotated screen (ESP32-P4 erratum DIG-734) itself, without
   replacing the ESP-IDF driver (`PPA-DIG734.md`).
 - Translations: under ESP-IDF the core picks up the `lang/` folder of every component; on the PC,

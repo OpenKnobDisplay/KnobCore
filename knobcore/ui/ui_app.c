@@ -275,7 +275,7 @@ bool ui_wake(void)
         s_sleeping = false;
         update_power_save();
         s_sleep_view = 0;
-        scr_standby_show(-1, false);
+        scr_standby_show(-1, true); /* Uhr blendet über die App aus */
         if (s_mod->wake) s_mod->wake();
         return false;
     }

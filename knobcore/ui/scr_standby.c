@@ -6,7 +6,8 @@
  *
  * Auf dem AMOLED leuchten nur die Pixel der Uhr; der Rest ist echtes Schwarz und braucht keinen
  * Strom. Neu gezeichnet wird nur einmal pro Minute (kein Sekundenzeiger). Damit nichts einbrennt,
- * wandert die Uhr dabei jedes Mal um ein paar Pixel (Spirale, höchstens SHIFT_MAX).
+ * wandert die Uhr dabei langsam: höchstens 1 Pixel je Minute auf Kreisen um die Mitte (bis SHIFT_MAX),
+ * so dass man kein Springen sieht. Beim Wecken blendet sie über die App aus (FADE_MS).
  * Auf dem Gerät: Zeit aus der RTC (PCF85063) bzw. per SNTP, zwischen den Minuten Light-Sleep.
  */
 #include "ui_core.h"
@@ -15,7 +16,8 @@
 #include <stdio.h>
 #include <time.h>
 
-#define SHIFT_MAX 7
+#define SHIFT_MAX 6
+#define FADE_MS 320 /* Wecken: Uhr blendet aus, die App erscheint darunter */
 
 static const char *const WEEKDAYS[] = {N_("So."), N_("Mo."), N_("Di."), N_("Mi."), N_("Do."), N_("Fr."), N_("Sa.")};
 static const char *const MONTHS[] = {N_("Jan."), N_("Feb."), N_("März"), N_("Apr."), N_("Mai"), N_("Juni"),
@@ -30,14 +32,24 @@ static lv_obj_t *s_batt; /* Ladestand in %, nur mit Akku; wandert mit der Uhr, n
 static lv_point_precise_t s_hour_pts[2], s_min_pts[2];
 static int s_view = -1, s_last_minute = -1;
 
-/* Versatz je Minute: Spirale um die Mitte (goldener Winkel), kehrt nach einer Stunde zurück */
+/* Versatz je Minute: ein Kreis pro Stunde, der Radius wechselt stündlich um 1 (3 … SHIFT_MAX … 4).
+ * Von Minute zu Minute ändert sich die Lage höchstens um 1 Pixel je Achse. */
 static void pixel_shift(int minute_index, int32_t *dx, int32_t *dy)
 {
-    int k = minute_index % 60;
-    float a = k * 137.5f * (float)M_PI / 180;
-    float r = SHIFT_MAX * sqrtf((float)(k % 12 + 1) / 12);
-    *dx = (int32_t)lroundf(r * cosf(a));
-    *dy = (int32_t)lroundf(r * sinf(a));
+    static const int R[] = {3, 4, 5, SHIFT_MAX, 5, 4};
+    int k = minute_index % 60, h = (minute_index / 60) % 6;
+    float a = (float)k / 60 * 2 * (float)M_PI;
+    *dx = (int32_t)lroundf(R[h] * cosf(a));
+    *dy = (int32_t)lroundf(R[h] * sinf(a));
+}
+
+static void fade_cb(void *obj, int32_t v) { lv_obj_set_style_opa(obj, (lv_opa_t)v, 0); }
+
+static void fade_done(lv_anim_t *a)
+{
+    (void)a;
+    lv_obj_set_hidden(s_root, true);
+    lv_obj_set_style_opa(s_root, LV_OPA_COVER, 0);
 }
 
 static lv_obj_t *hand(lv_obj_t *parent, lv_point_precise_t *pts, int32_t width)
@@ -194,7 +206,22 @@ static void draw(void)
 
 void scr_standby_show(int view, bool fade)
 {
-    (void)fade;
+    if (view < 0 && fade && !lv_obj_is_hidden(s_root)) { /* Wecken: weich ausblenden */
+        s_view = view;
+        if (lv_anim_get(s_root, fade_cb)) return;
+        lv_anim_t a;
+        lv_anim_init(&a);
+        lv_anim_set_var(&a, s_root);
+        lv_anim_set_exec_cb(&a, fade_cb);
+        lv_anim_set_values(&a, LV_OPA_COVER, LV_OPA_TRANSP);
+        lv_anim_set_duration(&a, FADE_MS);
+        lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+        lv_anim_set_completed_cb(&a, fade_done);
+        lv_anim_start(&a);
+        return;
+    }
+    lv_anim_delete(s_root, fade_cb);
+    lv_obj_set_style_opa(s_root, LV_OPA_COVER, 0);
     s_view = view;
     if (view < 0 || view == STANDBY_OFF) {
         lv_obj_set_hidden(s_face, true);
