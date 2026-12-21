@@ -20,6 +20,12 @@
 
 static lv_obj_t *s_root, *s_title, *s_sub, *s_hint, *s_sel_bg, *s_acts[MAX_ACTS];
 static ui_tile_t s_tile;
+/* Symbol statt Kachel (z. B. Menü der Gehäusetaste: Symbol der App), gilt nur für das nächste Öffnen */
+static void (*s_icon_next)(lv_obj_t *parent, int32_t size);
+static lv_obj_t *s_icon_box;
+static bool s_icon_shown;
+#define TILE_SIZE 76
+#define TILE_CY (62 + 38)
 /* Glas: Milchglas über dem ganzen Screen, einmal beim Öffnen aus einem Schnappschuss gerechnet */
 static lv_obj_t *s_parent, *s_bg;
 static lv_image_dsc_t s_bg_dsc;
@@ -65,6 +71,11 @@ void scr_actions_create(lv_obj_t *parent)
     lv_obj_set_style_bg_color(s_root, UI_COL_BLACK, 0);
     lv_obj_set_style_bg_opa(s_root, 237, 0); /* 93 % Schwarz über dem Screen */
     ui_tile_create(&s_tile, s_root);
+    s_icon_box = ui_plain(s_root);
+    lv_obj_set_size(s_icon_box, TILE_SIZE, TILE_SIZE);
+    lv_obj_set_pos(s_icon_box, UI_R - TILE_SIZE / 2, TILE_CY - TILE_SIZE / 2);
+    lv_obj_set_clickable(s_icon_box, false);
+    lv_obj_set_hidden(s_icon_box, true);
     s_title = ui_label(s_root, 20, UI_FONT_SEMIBOLD, UI_COL_WHITE);
     s_sub = ui_label(s_root, 15, UI_FONT_REGULAR, UI_COL_GREY);
     ui_label_center(s_title, 150, 50, false);
@@ -76,8 +87,10 @@ void scr_actions_create(lv_obj_t *parent)
     lv_obj_set_style_bg_opa(s_sel_bg, LV_OPA_COVER, 0);
     ui_glass_create(&s_sel_glass, s_root);
     for (int i = 0; i < MAX_ACTS; i++) s_acts[i] = ui_label(s_root, 17, UI_FONT_REGULAR, UI_COL_LIGHT);
-    s_hint = ui_label(s_root, 15, UI_FONT_REGULAR, UI_COL_DIM);
-    ui_label_center(s_hint, UI_D - 66, 40, false);
+    /* Hinweis klein und mit wenig Rand: so weit unten ist der Kreis schmal, mit 15 px und 40 px Rand
+     * wurde „Tippen wählt · Wischen schließt“ gekürzt */
+    s_hint = ui_label(s_root, 13, UI_FONT_REGULAR, UI_COL_DIM);
+    ui_label_center(s_hint, UI_D - 66, 14, false);
     lv_obj_set_hidden(s_root, true);
 }
 
@@ -171,8 +184,17 @@ void scr_actions_open(const char *title, const char *subtitle, const char *art_u
     lv_label_set_text(s_title, title);
     const char *sub = strstr(subtitle, " · "); /* „Titel · “ weglassen */
     lv_label_set_text(s_sub, sub ? sub + strlen(" · ") : subtitle);
-    ui_tile_set(&s_tile, s_art, s_name);
-    ui_tile_place(&s_tile, UI_R, 62 + 38, 76, 1, 1);
+    s_icon_shown = s_icon_next != NULL;
+    if (s_icon_shown) {
+        lv_obj_clean(s_icon_box);
+        s_icon_next(s_icon_box, TILE_SIZE);
+        s_icon_next = NULL;
+    } else {
+        ui_tile_set(&s_tile, s_art, s_name);
+        ui_tile_place(&s_tile, UI_R, TILE_CY, TILE_SIZE, 1, 1);
+    }
+    lv_obj_set_hidden(s_tile.box, s_icon_shown);
+    lv_obj_set_hidden(s_icon_box, !s_icon_shown);
     bool glass = ui_glass_on() && make_frost(); /* vor dem Einblenden: Menü selbst nicht im Bild */
     lv_obj_set_hidden(s_bg, !glass);
     lv_obj_set_style_bg_opa(s_root, glass ? LV_OPA_TRANSP : 237, 0);
@@ -189,6 +211,11 @@ void scr_actions_open(const char *title, const char *subtitle, const char *art_u
     lv_anim_set_duration(&a, UI_DUR_SHORT);
     lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
     lv_anim_start(&a);
+}
+
+void scr_actions_set_icon(void (*icon)(lv_obj_t *parent, int32_t size))
+{
+    s_icon_next = icon;
 }
 
 bool scr_actions_open_now(void)
@@ -249,5 +276,5 @@ void scr_actions_turn(int n)
 void scr_actions_tick(uint32_t now)
 {
     (void)now;
-    if (s_open) ui_tile_set(&s_tile, s_art, s_name); /* Cover kann noch nachladen */
+    if (s_open && !s_icon_shown) ui_tile_set(&s_tile, s_art, s_name); /* Cover kann noch nachladen */
 }

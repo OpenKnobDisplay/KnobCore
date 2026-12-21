@@ -411,6 +411,8 @@ typedef void (*ui_action_fn)(int arg);
 void scr_actions_open(const char *title, const char *subtitle, const char *art_url, const char *const *labels,
                       const ui_action_fn *fns, const int *args, int n);
 bool scr_actions_open_now(void);
+/** Symbol statt Kachel, nur für das nächste scr_actions_open (wie ui_module_t.icon); NULL = Kachel. */
+void scr_actions_set_icon(void (*icon)(lv_obj_t *parent, int32_t size));
 void scr_actions_confirm(void);
 /** Menü des Gehäuseknopfs: Ausschalten, Neu starten (ui_app.c). */
 void ui_power_menu(void);

@@ -180,6 +180,7 @@ void ui_power_menu(void)
     labels[1] = TR("Neu starten");
     /* Anzahl aus der Liste, nicht von Hand: mit 3 las das Menü über das Ende hinaus (dritter Eintrag mit
      * altem Text oder „Text“, Tippen darauf rief eine ungültige Funktion auf) */
+    scr_actions_set_icon(s_mod->icon); /* Symbol der App (unter KnobOS: das des Systems) statt Initialen */
     scr_actions_open(s_product, TR("Gerät"), "", labels, fns, args, (int)(sizeof labels / sizeof labels[0]));
 }
 

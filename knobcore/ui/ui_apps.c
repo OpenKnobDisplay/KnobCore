@@ -260,11 +260,6 @@ static const char *app_name(int i)
 
 /* ------------------------------------------------------------------ App-Auswahl */
 
-static lv_color_t hex(uint32_t c)
-{
-    return lv_color_make((uint8_t)(c >> 16), (uint8_t)(c >> 8), (uint8_t)c);
-}
-
 lv_obj_t *ui_apps_icon_base(lv_obj_t *parent, int32_t size)
 {
     lv_obj_t *o = ui_plain(parent);
@@ -887,6 +882,39 @@ static bool sw_button(int ev)
     return true;
 }
 
+/* Symbol des Systems (Menü der Gehäusetaste): Drehknopf wie im Startbild, Bogen und Punkt in der Akzentfarbe */
+static void sw_icon(lv_obj_t *parent, int32_t size)
+{
+    lv_obj_t *base = ui_apps_icon_base(parent, size);
+    float r = (float)size / 2;
+    int32_t c = size / 2, aw = LV_MAX(2, (int32_t)lroundf(r * 0.10f));
+    int32_t ar = (int32_t)lroundf(r * 0.70f), kr = (int32_t)lroundf(r * 0.46f);
+    lv_obj_t *arc = lv_arc_create(base);
+    lv_obj_remove_style_all(arc);
+    lv_obj_set_size(arc, 2 * ar, 2 * ar);
+    lv_obj_set_pos(arc, c - ar, c - ar);
+    lv_obj_set_clickable(arc, false);
+    lv_arc_set_bg_angles(arc, 135, 45);
+    lv_arc_set_angles(arc, 135, 300);
+    for (int p = 0; p < 2; p++) {
+        lv_style_selector_t part = p ? LV_PART_INDICATOR : LV_PART_MAIN;
+        lv_obj_set_style_arc_width(arc, aw, part);
+        lv_obj_set_style_arc_rounded(arc, true, part);
+        lv_obj_set_style_arc_opa(arc, LV_OPA_COVER, part);
+    }
+    lv_obj_set_style_arc_color(arc, lv_color_hex(0x34343B), LV_PART_MAIN);
+    lv_obj_set_style_arc_color(arc, ui_accent(), LV_PART_INDICATOR);
+    lv_obj_t *knob = disc(base, c, kr, lv_color_hex(0x2C2C33));
+    lv_obj_set_style_bg_grad_color(knob, lv_color_hex(0x0C0C0F), 0);
+    lv_obj_set_style_bg_grad_dir(knob, LV_GRAD_DIR_VER, 0);
+    /* Punkt am Ende des Bogens, auf dem Knopf */
+    float a = 300.0f * 3.14159265f / 180;
+    float pr = (float)kr - r * 0.16f;
+    int32_t dr = LV_MAX(2, (int32_t)lroundf(r * 0.07f));
+    lv_obj_t *dot = disc(base, c, dr, ui_accent());
+    lv_obj_set_pos(dot, c + (int32_t)lroundf(cosf(a) * pr) - dr, c + (int32_t)lroundf(sinf(a) * pr) - dr);
+}
+
 static const ui_module_t SWITCHER = {
     .name = "Apps",
     .register_settings = sw_register_settings,
@@ -908,6 +936,7 @@ static const ui_module_t SWITCHER = {
     .accent_hint = sw_accent_hint,
     .accent_changed = sw_accent_changed,
     .button = sw_button,
+    .icon = sw_icon,
 };
 
 const ui_module_t *ui_apps_module(const ui_module_t *const *apps, int n)
