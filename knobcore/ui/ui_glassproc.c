@@ -318,11 +318,16 @@ void ui_glass_make_frost(const uint8_t *cover, int size, uint8_t *frost)
 
 void ui_glass_make_gradient(const uint8_t color[3], int size, uint8_t *frost)
 {
+    /* Zwei weiche Lichtflecken in derselben Farbe auf dunklem Grund (ruhiges, dunkles Hintergrundbild):
+     * ein großer oben links (Lichtquelle), ein kleinerer, schwächerer unten rechts. Glas darüber bekommt so
+     * Struktur zum Brechen, die Fläche bleibt ruhig. Gerechnet wird nur beim Wechsel der Akzentfarbe. */
     for (int y = 0; y < size; y++) {
         for (int x = 0; x < size; x++) {
-            /* Licht von oben links, weich nach unten rechts abfallend */
-            float fx = (float)x / size * 8 - 2, fy = (float)y / size * 8 - 1.5f;
-            float k = 0.35f + 0.5f * (1 - sqrtf(fx * fx + fy * fy) / 9);
+            float u = (float)x / size, v = (float)y / size;
+            float a = (u - 0.24f) * (u - 0.24f) + (v - 0.16f) * (v - 0.16f);
+            float b = (u - 0.84f) * (u - 0.84f) + (v - 0.80f) * (v - 0.80f);
+            float k = 0.10f + 0.78f * expf(-a / 0.30f) + 0.36f * expf(-b / 0.16f);
+            k = k > 0.92f ? 0.92f : k;
             uint8_t *p = frost + ((size_t)y * size + x) * 3;
             for (int c = 0; c < 3; c++) p[c] = (uint8_t)clampf(color[c] * k, 0, 255);
         }

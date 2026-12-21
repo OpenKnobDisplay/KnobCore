@@ -14,6 +14,7 @@
  */
 #include "ui_core.h"
 #include "ui_glassproc.h"
+#include "ui_imgproc.h"
 
 #include <stdlib.h>
 
@@ -58,9 +59,51 @@ static const uint8_t *source(void)
     return src;
 }
 
+/* Menühintergrund ohne Cover: der Verlauf (source()) in voller Größe, abgedunkelt wie der eines Covers.
+ * Zwei Puffer im Wechsel: Ein Bild, das noch den alten zeigt, bekommt beim nächsten Takt den neuen
+ * (ui_glass_backdrop_img vergleicht den Zeiger), liest bis dahin aber nie freigegebenen Speicher. */
+static uint16_t *s_grad_bd[2];
+static lv_image_dsc_t s_grad_dsc[2];
+static int s_grad_cur = -1;
+static uint8_t s_grad_col[3]; /* Farbe des Verlaufs beim Rechnen (Wechsel Cover ↔ Verlauf rechnet nicht neu) */
+
+static const lv_image_dsc_t *gradient_backdrop(void)
+{
+    const uint8_t *src = source();
+    if (!src || src != s_gradient) return NULL; /* Frost aus einem Cover, aber (noch) kein Hintergrund */
+    if (s_grad_cur >= 0 && memcmp(s_grad_col, s_gradient_col, 3) == 0) return &s_grad_dsc[s_grad_cur];
+    int k = s_grad_cur < 0 ? 0 : 1 - s_grad_cur;
+    size_t n = (size_t)UI_D * UI_D;
+    if (!s_grad_bd[k]) s_grad_bd[k] = malloc(n * 2);
+    uint8_t *tmp = malloc(n * 3);
+    if (!s_grad_bd[k] || !tmp) {
+        free(tmp);
+        return s_grad_cur >= 0 ? &s_grad_dsc[s_grad_cur] : NULL;
+    }
+    int fs = UI_GLASS_FROST_SIZE(UI_D);
+    ui_img_resize(src, fs, fs, tmp, UI_D, UI_D);
+    ui_img_color(tmp, n, 1.0f, UI_GLASS_BACKDROP);
+    ui_img_to_rgb565(tmp, UI_D, UI_D, s_grad_bd[k], true);
+    free(tmp);
+    lv_image_dsc_t *d = &s_grad_dsc[k];
+    lv_image_cache_drop(d);
+    memset(d, 0, sizeof *d);
+    d->header.magic = LV_IMAGE_HEADER_MAGIC;
+    d->header.cf = LV_COLOR_FORMAT_RGB565;
+    d->header.w = UI_D;
+    d->header.h = UI_D;
+    d->header.stride = UI_D * 2;
+    d->data_size = (uint32_t)(n * 2);
+    d->data = (const uint8_t *)s_grad_bd[k];
+    s_grad_cur = k;
+    memcpy(s_grad_col, s_gradient_col, 3);
+    return d;
+}
+
 const lv_image_dsc_t *ui_glass_backdrop(void)
 {
-    return s_src && s_src->backdrop ? s_src->backdrop() : NULL;
+    const lv_image_dsc_t *b = s_src && s_src->backdrop ? s_src->backdrop() : NULL;
+    return b ? b : gradient_backdrop();
 }
 
 lv_color_t ui_glass_tone(void)
