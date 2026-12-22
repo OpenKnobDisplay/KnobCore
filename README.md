@@ -13,8 +13,8 @@ UI-Bausteine für den runden Bildschirm mit Glas-Design, LVGL 9).
 | Projekt | Was |
 |---|---|
 | [SoKnob](https://github.com/OpenKnobDisplay/SoKnob) | Fernbedienung für Sonos-Lautsprecher (eine App) |
-| [HomeKnob](https://github.com/OpenKnobDisplay/HomeKnob) | Smarthome-Steuerung per MQTT (geplant) |
-| [KnobOS](https://github.com/OpenKnobDisplay/KnobOS) | Firmware mit mehreren Apps, umgeschaltet mit der Gehäusetaste (geplant) |
+| [HomeKnob](https://github.com/OpenKnobDisplay/HomeKnob) | Smarthome-Steuerung über ioBroker |
+| [KnobOS](https://github.com/OpenKnobDisplay/KnobOS) | Firmware mit mehreren Apps, umgeschaltet mit der Gehäusetaste |
 
 Ein Fix in KnobCore gilt damit für alle Projekte.
 
