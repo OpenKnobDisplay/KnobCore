@@ -13,6 +13,7 @@
 #include "ui_module.h"
 #include "ui_script.h"
 #include "ui_battery.h"
+#include "ui_start.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -648,6 +649,7 @@ static void tick_cb(lv_timer_t *t)
      * erst zur Uhr, daher dann ein zweites Mal */
     if (scr_wifi_tick(now) && !ui_wake() && ui_sleeping()) ui_wake();
     if (s_mod->tick) s_mod->tick(now, dt, !s_sleeping);
+    ui_start_tick(now, dt, s_mod->warm);
     step_power(now, dt);
     step_battery(now);
     step_update_dot();
@@ -714,6 +716,7 @@ bool ui_init(const ui_config_t *cfg)
     lv_obj_set_hidden(s_toast, true);
 
     if (s_mod->create_top) s_mod->create_top(scr); /* z. B. Startbild über den Hinweisen */
+    ui_start_create(scr, s_mod->start);
     scr_standby_create(scr); /* Standby-Uhr darüber */
     scr_wifi_create(scr);    /* WLAN-Einrichtung über allem */
 
@@ -735,6 +738,7 @@ bool ui_init(const ui_config_t *cfg)
 
 void ui_input_button(ui_btn_event_t ev)
 {
+    if (ui_start_showing() && ev == UI_BTN_CLICK) return; /* Startbild: Halten (Ausschalten) geht weiter */
     /* Mehrere Apps: der Umschalter entscheidet zuerst (App-Auswahl); ein offenes Menü bestätigt immer */
     if (ev != UI_BTN_NONE && !scr_actions_open_now() && s_mod->button && s_mod->button((int)ev)) {
         ui_dirty();
@@ -767,17 +771,17 @@ void ui_input_button(ui_btn_event_t ev)
 
 void ui_input_key(ui_key_t key)
 {
-    if (s_mod && s_mod->key) s_mod->key((int)key);
+    if (s_mod && s_mod->key && !ui_start_showing()) s_mod->key((int)key);
 }
 
 void ui_input_tap(int x, int y)
 {
-    if (s_mod && s_mod->tap) s_mod->tap(x, y);
+    if (s_mod && s_mod->tap && !ui_start_showing()) s_mod->tap(x, y);
 }
 
 void ui_input_long_press(int x, int y)
 {
-    if (s_mod && s_mod->long_press) s_mod->long_press(x, y);
+    if (s_mod && s_mod->long_press && !ui_start_showing()) s_mod->long_press(x, y);
 }
 
 void ui_input_hold(void)
@@ -796,5 +800,5 @@ void ui_input_detent(int n)
      * neu. Bisher erledigte das jede App selbst (SoKnob ja, App-Auswahl und Einstellungen nicht). Im
      * Standby entscheidet weiter das Modul (erste Bedienung weckt nur). */
     if (n && !s_sleeping) ui_wake();
-    if (n && s_mod->detent) s_mod->detent(n, dt / (uint32_t)abs(n));
+    if (n && s_mod->detent && !ui_start_showing()) s_mod->detent(n, dt / (uint32_t)abs(n));
 }

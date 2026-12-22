@@ -20,8 +20,13 @@ All notable changes to KnobCore are listed here. The format follows
 - `ui_glass_place_frost()`: glass over a fixed frost, so an app can keep one ready surface per colour.
 - Waking from the standby clock fades the clock out over the app instead of cutting.
 - `ui_img_to_rgb565_fine()`: RGB565 conversion with error diffusion for smoother dark gradients.
+- `ui_img_upscale_rgb565_fine()`: enlarge a small gradient, dim it and convert it to RGB565 in one pass.
+- Start screen with progress (`ui_start`): a module names its wordmark (`start`) and prepares its surfaces step by
+  step (`warm`) while it is shown. The app switcher uses it too and prepares all apps.
 
 ### Changed
+- Glass surfaces render more than twice as fast on the device (tables instead of powers and exponentials per
+  pixel), the picture stays the same.
 - Glass cards, menus and buttons use the accent colour the screen is heading to, so they are rendered once
   instead of in every frame of a colour change; a glass source can declare its frosts as stable
   (`ui_glass_source_t.stable`), then cards rendered before stay valid when that background returns.
