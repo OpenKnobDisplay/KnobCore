@@ -968,6 +968,9 @@ static bool front_app(void)
 
 static void sw_detent(int n, uint32_t dt_ms)
 {
+    if (!front_app() || is_settings(s_front)) { /* eigene Ansichten; Apps wecken selbst */
+        if (!ui_wake_turn()) return;
+    }
     if (scr_actions_open_now() && !(front_app() && !is_settings(s_front))) {
         scr_actions_turn(n);
     } else if (s_pick_open) {

@@ -23,6 +23,8 @@ All notable changes to KnobCore are listed here. The format follows
 - `ui_img_upscale_rgb565_fine()`: enlarge a small gradient, dim it and convert it to RGB565 in one pass.
 - Start screen with progress (`ui_start`): a module names its wordmark (`start`) and prepares its surfaces step by
   step (`warm`) while it is shown. The app switcher uses it too and prepares all apps.
+- `ui_wake_turn()`: waking with the ring, for modules. The whole turn only wakes; the ring changes something again
+  once it has rested. The app switcher uses it for the app picker and Settings, which did not wake before.
 
 ### Changed
 - Glass surfaces render more than twice as fast on the device (tables instead of powers and exponentials per

@@ -260,6 +260,9 @@ void ui_toast_y(int32_t y);
 
 /** Aktivität: setzt die Zeit bis zum Abdunkeln zurück. Liefert false, wenn die Eingabe nur weckt. */
 bool ui_wake(void);
+/** Dasselbe für den Drehring (am Anfang von detent aufrufen): Der ganze Schwung weckt nur. false = Raste
+ *  schlucken; erst wenn der Ring kurz geruht hat, verstellt er wieder etwas. */
+bool ui_wake_turn(void);
 /** Schlafmodus (Standby): Uhr bzw. Display aus. */
 void ui_standby_enter(bool by_hold);
 bool ui_sleeping(void);

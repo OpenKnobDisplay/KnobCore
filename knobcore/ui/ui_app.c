@@ -789,6 +789,23 @@ void ui_input_hold(void)
     ui_standby_enter(true);
 }
 
+#define WAKE_PAUSE_MS 250 /* so lange muss der Ring ruhen, bis er nach dem Wecken wieder etwas verstellt */
+
+bool ui_wake_turn(void)
+{
+    static bool waking;
+    static uint32_t last;
+    const uint32_t now = lv_tick_get(), pause = lv_tick_diff(now, last);
+    last = now;
+    if (!ui_wake()) {
+        waking = true;
+        return false;
+    }
+    if (waking && pause < WAKE_PAUSE_MS) return false;
+    waking = false;
+    return true;
+}
+
 void ui_input_detent(int n)
 {
     uint32_t now = lv_tick_get(), dt = lv_tick_diff(now, s_last_detent);
