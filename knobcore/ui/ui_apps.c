@@ -22,31 +22,23 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* App-Auswahl: Symbole gleichmäßig auf einem Ring, die erste auf 12 Uhr (zwei Apps: 12 und 6 Uhr) */
-#define ICON_D      108  /* Durchmesser der Symbole */
-#define RING_R      (UI_R - 20 - ICON_D / 2) /* Abstand der Symbolmitten vom Mittelpunkt */
-#define ICON_DIM    0.82f /* nicht gewählte Symbole: kleiner … */
-#define ICON_FADE   0.55f /* … und blasser */
-/* Markierung: Jedes Symbol hat einen eigenen Lichtring, der beim Wechsel ein- bzw. ausblendet. Früher wanderte
- * ein Ring über den Kreis; bei 25–30 Bildern/s sah man ihn bei schnellem Drehen an mehreren Stellen zugleich. */
-#define HALO_GAP    5    /* Lichtring: Abstand zum gewählten Symbol … */
-#define HALO_W      3    /* … Breite … */
-#define HALO_GLOW   5    /* … und weicher Schein außen (outline, kostet kaum mehr als der Ring) */
-#define HALO_MS     170  /* Ein- und Ausblenden beim Wechsel */
-/* Roulette: Schnelles Drehen wechselt trotzdem nur zur nächsten App; dabei läuft eine Kugel in der Rille am
- * Rand. Solange gedreht wird, folgt ihr Tempo dem Drehring; danach rollt sie mit gleichmäßiger Bremsung aus
- * und hält genau auf der nächsten App (bei schnellem Drehen ein paar Runden später). */
-#define SPIN_FAST_MS 70   /* Rasten in kürzerem Abstand gelten als schnelles Drehen */
-#define BALL_TRACK  (UI_R - 11) /* Bahn der Kugel (Mitte), außerhalb der Symbole */
-#define BALL_D      12
-#define BALL_PER_DET 45.0f  /* Tempo beim Drehen: so viele Grad je Raste (aus dem Abstand der Rasten) … */
-#define BALL_VMIN   700.0f  /* … mindestens … */
-#define BALL_VMAX   3600.0f /* … und höchstens so viele °/s */
-#define BALL_FOLLOW 14.0f   /* wie schnell die Kugel dem Drehtempo folgt (1/s) */
-#define BALL_HOLD_MS 110    /* so lange nach der letzten Raste wird noch „gedreht“, dann rollt sie aus */
-#define BALL_DECEL  2600.0f /* Auslauf in °/s² (höchstens; aufs Ziel genau angepasst) */
-#define BALL_TAIL_S 0.05f   /* Schweif: Weg der letzten 50 ms (etwa ein Bild) – wirkt wie Bewegungsunschärfe */
-#define BALL_TAIL_MAX 110.0f /* längster Schweif in Grad */
+/* App-Auswahl: Karussell. Die gewählte App steht groß in der Mitte, die Nachbarn klein links und rechts; Drehen
+ * und Wischen schieben die Symbole weiter, nach der letzten App kommt die erste. */
+#define ICON_D      140   /* Durchmesser des gewählten Symbols (Nachbarn verkleinert: nie hochskaliert) */
+#define ICON_CY     (UI_R - 18) /* Mitte der Symbole */
+#define ICON_STEP   142   /* Abstand der Symbolmitten */
+#define ICON_NEAR   0.62f /* Größe der Nachbarn */
+#define ICON_FADE   0.80f /* Deckkraft der Nachbarn */
+#define EDGE        1.5f  /* so weit von der Mitte (in Symbolen) ist ein Symbol ganz ausgeblendet */
+#define GLIDE       13.0f /* wie schnell die Symbole zum Ziel gleiten (1/s) */
+#define AHEAD       2     /* so viele Apps darf schnelles Drehen den Symbolen höchstens vorauslaufen */
+#define NAME_CY     332   /* Name unter dem Symbol … */
+#define DOTS_CY     372   /* … und Punkte: wo in der Reihe */
+#define DOT_D       7
+#define DOT_STEP    15
+#define HALO_GAP    5     /* Lichtring: Abstand zum gewählten Symbol … */
+#define HALO_W      3     /* … Breite … */
+#define HALO_GLOW   5     /* … und weicher Schein außen (outline, kostet kaum mehr als der Ring) */
 #define ZOOM_MS     380  /* Öffnen/Schließen: ins Symbol hinein- bzw. herauszoomen */
 #define ZOOM_FADE   0.55f /* ab diesem Anteil blendet die Auswahl zur App über */
 #define SPLASH_FADE 450  /* Symbole wachsen nach dem Startbild herein */
@@ -65,22 +57,13 @@ static bool s_running;
 static lv_obj_t *s_pick, *s_pick_bg, *s_icons[UI_APPS_MAX + 1], *s_name;
 static bool s_pick_open;
 static int s_sel;
-static float s_grow[UI_APPS_MAX + 1]; /* 0 = klein, 1 = gewählt (gleitet) */
-static lv_obj_t *s_halo[UI_APPS_MAX + 1];
-static float s_halo_a[UI_APPS_MAX + 1]; /* Lichtring 0 = aus, 1 = da (gleitet) */
-static int s_prev_sel, s_move_dir;      /* letzter Schritt per Drehring (Anfang eines schnellen Drehens) */
-static uint32_t s_move_t;
-/* Roulette-Kugel; Winkel in Grad, 0 = 12 Uhr, im Uhrzeigersinn, nicht umgebrochen */
-static lv_obj_t *s_track, *s_tail[2], *s_ball;
-static bool s_spin;
-static int s_spin_dir;
-static bool s_ball_drive;          /* true: Drehring treibt die Kugel, false: sie rollt zum Ziel aus */
-static uint32_t s_drive_t;         /* letzte Raste beim Treiben */
-static float s_drive_v;            /* Tempo aus dem Drehring (°/s, geglättet) */
-static float s_ball_decel;         /* Bremsung beim Auslaufen, so gewählt, dass sie genau am Ziel hält */
-static float s_ball_deg, s_ball_v, s_ball_to, s_ball_show;
-static int s_ball_near = -1; /* Symbol, an dem die Kugel gerade vorbeiläuft */
-static uint32_t s_ball_tick_t;
+static lv_obj_t *s_halo, *s_dots[UI_APPS_MAX + 1];
+/* Lage des Karussells in Symbolen: s_pos gleitet zu s_to. Beide zählen über die Enden hinaus weiter (−1 ist die
+ * letzte App), in Ruhe liegen sie wieder in 0 … s_n−1. */
+static float s_pos;
+static int s_to;
+static bool s_held;       /* der Finger zieht */
+static float s_held_pos;  /* s_pos beim Aufsetzen */
 static int s_zoom_app = -1;          /* Symbol, in das gezoomt wird (-1: kein Zoom) */
 static float s_zoom, s_zoom_to;      /* 0 = Auswahl, 1 = ganz in der App */
 static float s_intro = 1;            /* Symbole wachsen nach dem Startbild herein (0 → 1) */
@@ -258,6 +241,13 @@ static void free_points(lv_event_t *e)
     lv_free(lv_event_get_user_data(e));
 }
 
+static bool s_on_glass; /* icon() zeichnet gerade auf eine Glasscheibe */
+
+bool ui_apps_icon_on_glass(void)
+{
+    return s_on_glass;
+}
+
 static lv_obj_t *disc(lv_obj_t *parent, int32_t c, int32_t r, lv_color_t col)
 {
     lv_obj_t *o = ui_plain(parent);
@@ -275,7 +265,7 @@ static void set_icon(lv_obj_t *parent, int32_t size)
     lv_obj_t *base = ui_apps_icon_base(parent, size);
     int32_t c = size / 2;
     float r = (float)size / 2;
-    lv_color_t col = lv_color_hex(0xC9C9CF);
+    lv_color_t col = s_on_glass ? UI_COL_WHITE : lv_color_hex(0xC9C9CF);
     lv_point_precise_t *pts = lv_malloc(sizeof(lv_point_precise_t) * 16);
     for (int i = 0; i < 8; i++) {
         float a = (float)i * 3.14159265f / 4 + 3.14159265f / 8;
@@ -289,7 +279,7 @@ static void set_icon(lv_obj_t *parent, int32_t size)
         if (i == 0) lv_obj_add_event_cb(t, free_points, LV_EVENT_DELETE, pts);
     }
     disc(base, c, (int32_t)lroundf(r * 0.46f), col);
-    disc(base, c, (int32_t)lroundf(r * 0.19f), lv_color_hex(0x121215));
+    disc(base, c, (int32_t)lroundf(r * 0.19f), s_on_glass ? lv_color_hex(0x55555E) : lv_color_hex(0x121215));
 }
 
 static const ui_module_t SETTINGS_APP = {
@@ -320,6 +310,8 @@ lv_obj_t *ui_apps_icon_base(lv_obj_t *parent, int32_t size)
      * Glas statt einer flachen Fläche. Gezeichnet wird sie nur, wenn sich das Symbol ändert. */
     lv_obj_t *o = ui_plain(parent);
     lv_obj_set_size(o, size, size);
+    lv_obj_set_scrollable(o, false);
+    if (s_on_glass) return o; /* die Glasscheibe liegt darunter */
     lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(o, lv_color_hex(0x26262C), 0);
     lv_obj_set_style_bg_grad_color(o, lv_color_hex(0x0B0B0E), 0);
@@ -328,22 +320,7 @@ lv_obj_t *ui_apps_icon_base(lv_obj_t *parent, int32_t size)
     lv_obj_set_style_border_color(o, UI_COL_WHITE, 0);
     lv_obj_set_style_border_width(o, size >= 80 ? 2 : 1, 0);
     lv_obj_set_style_border_opa(o, 34, 0); /* etwa 13 % */
-    lv_obj_set_scrollable(o, false);
     return o;
-}
-
-/* Winkel des Symbols i in Grad: 0 = 12 Uhr, dann im Uhrzeigersinn */
-static float icon_deg(int i)
-{
-    return (float)i * 360.0f / (float)s_n;
-}
-
-/* Mittelpunkt des Symbols i: gleichmäßig auf dem Ring, i = 0 auf 12 Uhr, dann im Uhrzeigersinn */
-static void icon_center(float i, int32_t *x, int32_t *y)
-{
-    float a = -1.5707963f + i * 6.2831853f / (float)s_n;
-    *x = UI_R + (int32_t)lroundf(cosf(a) * RING_R);
-    *y = UI_R + (int32_t)lroundf(sinf(a) * RING_R);
 }
 
 static int wrap(int i)
@@ -351,27 +328,87 @@ static int wrap(int i)
     return ((i % s_n) + s_n) % s_n;
 }
 
-/* Symbol, das dem Winkel deg am nächsten liegt */
-static int near_icon(float deg)
+/* Zwei Symbole lassen sich nicht im Kreis zeigen (der Nachbar stünde links und rechts): dort gibt es Enden */
+static bool endless(void)
 {
-    return wrap((int)lroundf(deg * (float)s_n / 360.0f));
+    return s_n > 2;
 }
 
-/* Bogen um die Mitte mit Mittellinie im Radius r (für Rille und Schweif der Kugel) */
-static lv_obj_t *rim_arc(lv_obj_t *parent, int32_t r, int32_t w)
+/* Abstand des Symbols i von der Mitte in Symbolen, auf dem kürzeren Weg */
+static float icon_off(int i)
 {
-    lv_obj_t *a = lv_arc_create(parent);
-    lv_obj_remove_style_all(a);
-    int32_t ro = r + w / 2;
-    lv_obj_set_size(a, 2 * ro, 2 * ro);
-    lv_obj_set_pos(a, UI_R - ro, UI_R - ro);
-    lv_obj_set_clickable(a, false);
-    lv_obj_set_style_arc_width(a, w, LV_PART_MAIN);
-    lv_obj_set_style_arc_rounded(a, true, LV_PART_MAIN);
-    lv_obj_set_style_arc_opa(a, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_arc_width(a, 0, LV_PART_INDICATOR);
-    lv_obj_set_hidden(a, true);
-    return a;
+    float d = (float)i - s_pos;
+    if (endless()) d -= (float)s_n * floorf(d / (float)s_n + 0.5f);
+    return d;
+}
+
+/* Lage und Größe bei Abstand d */
+static int32_t icon_x(float d)
+{
+    return UI_R + (int32_t)lroundf(d * ICON_STEP);
+}
+
+static float icon_scale(float d)
+{
+    float a = fminf(fabsf(d), EDGE);
+    return 1 - (1 - ICON_NEAR) * a; /* gleichmäßig: beim Wechsel berühren sich die Symbole nicht */
+}
+
+/* Symbole im Glas-Design: je App eine einmal gerechnete Glasscheibe in ihrer Farbe (wie die Kacheln der
+ * Übersicht in HomeKnob), darauf das Symbol in Weiß. Gerechnet wird nur bei anderem Design oder Glaseffekt. */
+#define ICON_TINT 0.5f
+#define ICON_DARK 0.16f
+static ui_glass_t s_glass[UI_APPS_MAX + 1];
+static int s_icons_for = -2; /* Glaseffekt, für den die Symbole gebaut sind; -1 = klassisch */
+
+static lv_color_t app_color(int i)
+{
+    return lv_color_hex(is_settings(i) ? 0x8E8E9A : s_apps[i]->color ? s_apps[i]->color : 0x6C7BD9);
+}
+
+static bool icon_glass(int i)
+{
+    const int fs = UI_GLASS_FROST_SIZE(UI_D), p0 = UI_R - ICON_D / 2;
+    const lv_color_t c = app_color(i);
+    const uint8_t col[3] = {c.red, c.green, c.blue};
+    uint8_t *frost = malloc((size_t)fs * fs * 3); /* nur zum Rechnen */
+    if (!frost) return false;
+    ui_glass_make_gradient(col, fs, frost);
+    ui_glass_style_t st;
+    ui_glass_style(&st, ICON_DARK, c, ICON_TINT);
+    ui_glass_t *g = &s_glass[i];
+    g->ox = g->oy = p0;
+    ui_glass_place_frost(g, frost, (uint32_t)s_icons_for + 1, p0, p0, ICON_D, ICON_D, ICON_D / 2, &st, 1);
+    free(frost);
+    if (!g->px) ui_glass_hide(g);
+    return g->px != NULL;
+}
+
+static void icons_build(void)
+{
+    const int want = ui_glass_on() ? ui_glass_level() : -1;
+    if (want == s_icons_for) return;
+    s_icons_for = want;
+    for (int i = 0; i < s_n; i++) {
+        lv_obj_t *b = s_icons[i];
+        while (lv_obj_get_child_count(b) > 1) lv_obj_delete(lv_obj_get_child(b, 1)); /* 0 = Glasscheibe */
+        s_on_glass = want >= 0 && icon_glass(i);
+        if (!s_on_glass) ui_glass_hide(&s_glass[i]);
+        if (s_apps[i]->icon) {
+            s_apps[i]->icon(b, ICON_D);
+        } else { /* Initialen auf der Scheibe, in der Farbe der App */
+            lv_obj_t *base = ui_apps_icon_base(b, ICON_D);
+            lv_color_t c1, c2;
+            ui_seed_colors(s_apps[i]->name, &c1, &c2);
+            char ini[8];
+            ui_initials(s_apps[i]->name, ini);
+            lv_obj_t *l = ui_label(base, 40, UI_FONT_SEMIBOLD,
+                                   s_on_glass ? UI_COL_WHITE : s_apps[i]->color ? lv_color_hex(s_apps[i]->color) : c1);
+            lv_label_set_text(l, ini);
+            lv_obj_center(l);
+        }
+        s_on_glass = false;
+    }
 }
 
 static void pick_create(lv_obj_t *parent)
@@ -383,52 +420,37 @@ static void pick_create(lv_obj_t *parent)
     s_pick_bg = lv_image_create(s_pick); /* Glas: weicher Hintergrund wie in den Menüs der Apps */
     lv_obj_set_clickable(s_pick_bg, false);
     lv_obj_set_hidden(s_pick_bg, true);
-    s_track = rim_arc(s_pick, BALL_TRACK, 2); /* Rille der Kugel, nur beim Roulette sichtbar */
-    lv_arc_set_bg_angles(s_track, 0, 360);
-    for (int i = 0; i < s_n; i++) { /* Lichtringe unter den Symbolen */
-        lv_obj_t *h = ui_plain(s_pick);
-        lv_obj_set_style_radius(h, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_border_width(h, HALO_W, 0);
-        lv_obj_set_style_border_opa(h, LV_OPA_COVER, 0);
-        lv_obj_set_style_outline_width(h, HALO_GLOW, 0);
-        lv_obj_set_style_outline_opa(h, 46, 0); /* etwa 18 % */
-        lv_obj_set_hidden(h, true);
-        s_halo[i] = h;
-    }
+    s_halo = ui_plain(s_pick); /* Lichtring um das gewählte Symbol, fest in der Mitte */
+    const int32_t hr = ICON_D / 2 + HALO_GAP + HALO_W;
+    lv_obj_set_size(s_halo, 2 * hr, 2 * hr);
+    lv_obj_set_pos(s_halo, UI_R - hr, ICON_CY - hr);
+    lv_obj_set_style_radius(s_halo, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_border_width(s_halo, HALO_W, 0);
+    lv_obj_set_style_border_opa(s_halo, LV_OPA_COVER, 0);
+    lv_obj_set_style_outline_width(s_halo, HALO_GLOW, 0);
+    lv_obj_set_style_outline_opa(s_halo, 46, 0); /* etwa 18 % */
     for (int i = 0; i < s_n; i++) {
         lv_obj_t *b = ui_plain(s_pick);
         lv_obj_set_size(b, ICON_D, ICON_D);
         lv_obj_set_scrollable(b, false);
-        if (s_apps[i]->icon) {
-            s_apps[i]->icon(b, ICON_D);
-        } else { /* Initialen auf der dunklen Scheibe, in der Farbe der App */
-            lv_obj_t *base = ui_apps_icon_base(b, ICON_D);
-            lv_color_t c1, c2;
-            ui_seed_colors(s_apps[i]->name, &c1, &c2);
-            char ini[8];
-            ui_initials(s_apps[i]->name, ini);
-            lv_obj_t *l = ui_label(base, 40, UI_FONT_SEMIBOLD, s_apps[i]->color ? lv_color_hex(s_apps[i]->color) : c1);
-            lv_label_set_text(l, ini);
-            lv_obj_center(l);
-        }
+        ui_glass_create(&s_glass[i], b);
         lv_obj_set_style_transform_pivot_x(b, ICON_D / 2, 0);
         lv_obj_set_style_transform_pivot_y(b, ICON_D / 2, 0);
-        int32_t x, y;
-        icon_center((float)i, &x, &y);
-        lv_obj_set_pos(b, x - ICON_D / 2, y - ICON_D / 2);
+        lv_obj_set_pos(b, UI_R - ICON_D / 2, ICON_CY - ICON_D / 2);
         s_icons[i] = b;
     }
-    for (int k = 0; k < 2; k++) s_tail[k] = rim_arc(s_pick, BALL_TRACK, k ? BALL_D - 2 : BALL_D - 6);
-    s_ball = ui_plain(s_pick);
-    lv_obj_set_size(s_ball, BALL_D, BALL_D);
-    lv_obj_set_style_radius(s_ball, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(s_ball, UI_COL_WHITE, 0);
-    lv_obj_set_style_bg_opa(s_ball, LV_OPA_COVER, 0);
-    lv_obj_set_style_outline_width(s_ball, 4, 0); /* Schein in der Akzentfarbe */
-    lv_obj_set_style_outline_opa(s_ball, 90, 0);
-    lv_obj_set_hidden(s_ball, true);
-    s_name = ui_label(s_pick, 22, UI_FONT_SEMIBOLD, UI_COL_WHITE);
+    for (int i = 0; i < s_n; i++) {
+        lv_obj_t *d = ui_plain(s_pick);
+        lv_obj_set_size(d, DOT_D, DOT_D);
+        lv_obj_set_pos(d, UI_R + (2 * i - s_n + 1) * DOT_STEP / 2 - DOT_D / 2, DOTS_CY - DOT_D / 2);
+        lv_obj_set_style_radius(d, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_opa(d, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(d, UI_COL_WHITE, 0);
+        s_dots[i] = d;
+    }
+    s_name = ui_label(s_pick, 26, UI_FONT_SEMIBOLD, UI_COL_WHITE);
     lv_obj_set_hidden(s_pick, true);
+    icons_build();
 }
 
 static float clamp01(float v)
@@ -443,38 +465,20 @@ static void vis_opa(lv_obj_t *o, float a)
     if (!hide) ui_opa(o, a);
 }
 
-/* Schweif hinter der Kugel: Bogen vom Weg der letzten BALL_TAIL_S bis zur Kugel */
-static void tail_place(lv_obj_t *t, float len, float a)
-{
-    if (len < 2 || a < 0.01f) {
-        vis_opa(t, 0);
-        return;
-    }
-    float head = s_ball_deg - 90; /* LVGL: 0° = 3 Uhr */
-    float s = s_spin_dir > 0 ? head - len : head, e = s_spin_dir > 0 ? head : head + len;
-    s = fmodf(s, 360), e = fmodf(e, 360);
-    if (s < 0) s += 360;
-    if (e < 0) e += 360;
-    lv_arc_set_bg_angles(t, (lv_value_precise_t)lroundf(s), (lv_value_precise_t)lroundf(e));
-    vis_opa(t, a);
-}
-
-/* Größe, Helligkeit, Lichtringe, Kugel und Zoom aus den gleitenden Werten */
+/* Größe, Helligkeit und Zoom aus den gleitenden Werten */
 static void pick_layout(void)
 {
-    float e = ui_ease_in_out(s_zoom);                /* Zoom-Fortschritt */
-    float rest = 1 - clamp01(e * 2.2f);               /* alles außer dem gezoomten Symbol blendet weg */
+    float e = ui_ease_in_out(s_zoom);  /* Zoom-Fortschritt */
+    float rest = 1 - clamp01(e * 2.2f); /* alles außer dem gezoomten Symbol blendet weg */
     float in = ui_ease_out(s_intro);
     bool glass = ui_glass_backdrop_img(s_pick_bg);
     lv_opa_t bg_opa = glass ? LV_OPA_TRANSP : LV_OPA_COVER; /* Hintergrund deckt: kein Schwarz darunter füllen */
     if (lv_obj_get_style_bg_opa(s_pick, 0) != bg_opa) lv_obj_set_style_bg_opa(s_pick, bg_opa, 0);
-    lv_color_t acc = ui_accent();
     for (int i = 0; i < s_n; i++) {
-        float g = s_grow[i];
-        float sc = (ICON_DIM + (1 - ICON_DIM) * g) * (0.6f + 0.4f * in);
-        float op = (ICON_FADE + (1 - ICON_FADE) * g) * in;
-        int32_t x, y;
-        icon_center((float)i, &x, &y);
+        const float d = icon_off(i), a = fabsf(d);
+        float sc = icon_scale(d) * (0.6f + 0.4f * in);
+        float op = (a <= 1 ? 1 - (1 - ICON_FADE) * a : ICON_FADE * clamp01((EDGE - a) / (EDGE - 1))) * in;
+        int32_t x = icon_x(d), y = ICON_CY;
         if (i == s_zoom_app) { /* wandert in die Mitte und wächst über den ganzen Bildschirm */
             float zmax = (float)UI_D / ICON_D * 1.15f;
             sc = sc + (zmax - sc) * e * e;
@@ -484,44 +488,24 @@ static void pick_layout(void)
         } else {
             op *= rest;
         }
+        vis_opa(s_icons[i], op);
+        if (op < 0.01f) continue;
         lv_obj_set_pos(s_icons[i], x - ICON_D / 2, y - ICON_D / 2);
         ui_style_num(s_icons[i], LV_STYLE_TRANSFORM_SCALE_X, (int32_t)lroundf(256 * sc), 0);
         ui_style_num(s_icons[i], LV_STYLE_TRANSFORM_SCALE_Y, (int32_t)lroundf(256 * sc), 0);
-        ui_opa(s_icons[i], op);
-        /* Lichtring: schmiegt sich an das Symbol und wächst beim Einblenden ein Stück nach außen */
-        float h = ui_ease_out(s_halo_a[i]);
-        float ha = h * rest * in;
-        vis_opa(s_halo[i], ha);
-        if (ha >= 0.01f) {
-            int32_t r = (int32_t)lroundf(ICON_D / 2.0f * sc + HALO_GAP + HALO_W - (1 - h) * 7);
-            lv_obj_set_size(s_halo[i], 2 * r, 2 * r);
-            lv_obj_set_pos(s_halo[i], x - r, y - r);
-            ui_style_color(s_halo[i], LV_STYLE_BORDER_COLOR, acc, 0);
-            ui_style_color(s_halo[i], LV_STYLE_OUTLINE_COLOR, acc, 0);
-        }
     }
     if (s_zoom_app >= 0) lv_obj_move_foreground(s_icons[s_zoom_app]);
-    /* Roulette: Kugel mit Schweif in der Rille am Rand */
-    float ba = s_ball_show * rest * in;
-    vis_opa(s_track, 0.14f * ba);
-    if (ba >= 0.01f) {
-        float a = s_ball_deg * 3.14159265f / 180;
-        lv_obj_set_pos(s_ball, UI_R + (int32_t)lroundf(sinf(a) * BALL_TRACK) - BALL_D / 2,
-                       UI_R - (int32_t)lroundf(cosf(a) * BALL_TRACK) - BALL_D / 2);
-        ui_style_color(s_ball, LV_STYLE_OUTLINE_COLOR, acc, 0);
-        ui_style_color(s_tail[0], LV_STYLE_ARC_COLOR, acc, LV_PART_MAIN);
-        ui_style_color(s_tail[1], LV_STYLE_ARC_COLOR, UI_COL_WHITE, LV_PART_MAIN);
-        ui_style_color(s_track, LV_STYLE_ARC_COLOR, UI_COL_WHITE, LV_PART_MAIN);
-    }
-    vis_opa(s_ball, ba);
-    float len = fminf(BALL_TAIL_MAX, s_ball_v * BALL_TAIL_S);
-    tail_place(s_tail[0], len, 0.45f * ba);        /* langer, schwacher Schweif in der Akzentfarbe … */
-    tail_place(s_tail[1], len * 0.4f, 0.8f * ba);  /* … und ein kurzer, heller direkt hinter der Kugel */
-    /* Name: beim Roulette die App, an der die Kugel gerade vorbeiläuft */
-    ui_text(s_name, app_name(s_spin ? near_icon(s_ball_deg) : s_sel));
-    /* Name nur im freien Innenraum, damit er die Symbole bei 3 und 9 Uhr nicht berührt; zu lang: Lauftext */
-    ui_label_center(s_name, UI_R, UI_R - (RING_R - ICON_D / 2 - HALO_GAP - HALO_W - 6), true);
-    ui_opa(s_name, rest * in);
+    /* Lichtring und Name gehören zum Symbol in der Mitte: weg, solange es unterwegs ist */
+    const int near = (int)lroundf(s_pos);
+    const float off = fabsf(s_pos - (float)near);
+    vis_opa(s_halo, (1 - clamp01(off * 5)) * rest * in * in);
+    const lv_color_t col = app_color(wrap(near));
+    ui_style_color(s_halo, LV_STYLE_BORDER_COLOR, col, 0);
+    ui_style_color(s_halo, LV_STYLE_OUTLINE_COLOR, col, 0);
+    ui_text(s_name, app_name(wrap(near)));
+    ui_label_center(s_name, NAME_CY, 60, true);
+    ui_opa(s_name, (1 - clamp01(off * 2.4f)) * rest * in);
+    for (int i = 0; i < s_n; i++) ui_opa(s_dots[i], (i == wrap(near) ? 0.95f : 0.3f) * rest * in);
     /* Ende des Zooms: Auswahl blendet zur App darunter über */
     ui_opa(s_pick, 1 - clamp01((e - ZOOM_FADE) / (1 - ZOOM_FADE)));
 }
@@ -538,76 +522,15 @@ static void zoom_done(void)
     s_zoom = 0;
 }
 
-/* Tempo aus dem Abstand der Rasten */
-static float drive_speed(uint32_t dt_ms)
-{
-    float v = BALL_PER_DET * 1000.0f / (float)(dt_ms < 12 ? 12 : dt_ms);
-    return v < BALL_VMIN ? BALL_VMIN : v > BALL_VMAX ? BALL_VMAX : v;
-}
-
-/* Auslaufen beginnen: Ziel ist die gewählte App in Drehrichtung, so weit voraus, dass die Kugel mit höchstens
- * BALL_DECEL bremsen kann; die Bremsung wird dann genau auf diesen Weg angepasst */
-static void coast_start(void)
-{
-    float v = fmaxf(s_ball_v, 1);
-    float d = fmodf((icon_deg(s_sel) - s_ball_deg) * (float)s_spin_dir, 360);
-    if (d < 0) d += 360;
-    float need = v * v / (2 * BALL_DECEL);
-    while (d < need || d < 1) d += 360;
-    s_ball_to = s_ball_deg + (float)s_spin_dir * d;
-    s_ball_decel = v * v / (2 * d);
-    s_ball_drive = false;
-}
-
-/* Kugel einen Schritt weiter: beim Drehen im Tempo des Drehrings, danach gleichmäßig bremsend bis zum Ziel */
-static void ball_step(float dt)
-{
-    if (s_spin) {
-        uint32_t now = lv_tick_get();
-        if (s_ball_drive && lv_tick_diff(now, s_drive_t) > BALL_HOLD_MS) coast_start();
-        if (s_ball_drive) {
-            s_ball_v += (s_drive_v - s_ball_v) * fminf(1, dt * BALL_FOLLOW);
-            s_ball_deg += (float)s_spin_dir * s_ball_v * dt;
-        } else {
-            float rem = (s_ball_to - s_ball_deg) * (float)s_spin_dir;
-            float v = sqrtf(2 * s_ball_decel * fmaxf(rem, 0));
-            if (rem <= 0.5f || v * dt >= rem) { /* gelandet */
-                s_ball_deg = s_ball_to;
-                s_ball_v = 0;
-                s_spin = false;
-                ui_haptic(1);
-            } else {
-                s_ball_deg += (float)s_spin_dir * v * dt;
-                s_ball_v = v;
-            }
-        }
-        if (s_ball_deg > 7200 || s_ball_deg < -7200) { /* Zahlen klein halten, Lage bleibt gleich */
-            float sh = 360 * floorf(s_ball_deg / 360);
-            s_ball_deg -= sh, s_ball_to -= sh;
-        }
-        int ni = near_icon(s_ball_deg);
-        if (s_spin && ni != s_ball_near && lv_tick_diff(now, s_ball_tick_t) > 60) { /* Klicken an jedem Fach */
-            ui_haptic(0);
-            s_ball_tick_t = now;
-        }
-        s_ball_near = ni;
-    }
-    float f = dt * 1000 / (s_spin ? 110.0f : 280.0f);
-    s_ball_show = s_spin ? fminf(1, s_ball_show + f) : fmaxf(0, s_ball_show - f);
-    if (!s_spin) s_ball_v = 0;
-}
-
 static void pick_tick(float dt)
 {
     if (lv_obj_is_hidden(s_pick)) return;
-    float k = dt * 12 > 1 ? 1 : dt * 12;
-    ball_step(dt);
-    int lit = s_spin ? near_icon(s_ball_deg) : s_sel; /* beim Roulette leuchtet das Fach unter der Kugel */
-    float hs = dt * 1000 / HALO_MS;
-    for (int i = 0; i < s_n; i++) {
-        s_grow[i] += ((i == lit ? 1.0f : 0.0f) - s_grow[i]) * k;
-        float ht = !s_spin && i == s_sel ? 1.0f : 0.0f;
-        s_halo_a[i] = ht > s_halo_a[i] ? fminf(ht, s_halo_a[i] + hs) : fmaxf(ht, s_halo_a[i] - hs);
+    if (!s_held && s_pos != (float)s_to) {
+        s_pos += ((float)s_to - s_pos) * (1 - expf(-dt * GLIDE));
+        if (fabsf((float)s_to - s_pos) < 0.004f) { /* angekommen: Zahlen klein halten, Lage bleibt gleich */
+            s_to = wrap(s_to);
+            s_pos = (float)s_to;
+        }
     }
     if (s_intro < 1 && (!ui_start_showing() || ui_start_fading())) s_intro = clamp01(s_intro + dt * 1000 / SPLASH_FADE);
     if (s_zoom_app >= 0) {
@@ -621,66 +544,24 @@ static void pick_tick(float dt)
     pick_layout();
 }
 
-static void spin_stop(void)
-{
-    s_spin = false;
-}
-
-/* Auswahl per Finger oder Tippen: Lichtring wechselt sofort, eine laufende Kugel rollt aus */
-static void pick_select(int v)
-{
-    v = wrap(v);
-    if (v == s_sel) return;
-    spin_stop();
-    s_sel = v;
-    ui_haptic(0);
-}
-
-/* Roulette beginnen: Kugel startet bei der App from im Tempo des Drehrings */
-static void spin_start(int from, int dir, uint32_t dt_ms)
-{
-    if (s_ball_show < 0.01f || dir != s_spin_dir) { /* sonst rollt die auslaufende Kugel weiter */
-        s_ball_deg = icon_deg(from);
-        s_ball_v = 0;
-    }
-    s_spin = true;
-    s_spin_dir = dir;
-    s_drive_v = drive_speed(dt_ms);
-    s_ball_v = fmaxf(s_ball_v, 0.6f * s_drive_v); /* gleich mit Schwung los, kein langsames Anlaufen */
-    s_ball_drive = true;
-    s_drive_t = lv_tick_get();
-    s_ball_near = near_icon(s_ball_deg);
-}
-
-/* Drehring: langsam wählt jede Raste die nächste App; schnell (Rasten im Abstand unter SPIN_FAST_MS oder
- * gebündelt) startet das Roulette, das bei der nächsten App landet. Weitere Rasten während des Laufs
- * treiben die Kugel in ihrem Tempo weiter (auch aus dem Auslaufen heraus), ändern aber nie das Ziel. */
-static void pick_move(int n, uint32_t dt_ms)
+/* n Apps weiter (Drehring, Tasten, Wischen) */
+static void pick_move(int n)
 {
     if (!n) return;
-    int dir = n > 0 ? 1 : -1;
-    uint32_t now = lv_tick_get();
-    if (s_spin) {
-        if (dir != s_spin_dir) return;
-        s_drive_v += (drive_speed(dt_ms) - s_drive_v) * 0.5f; /* geglättet: gebündelte Rasten springen nicht */
-        s_drive_t = now;
-        s_ball_drive = true;
-        return;
+    int to = s_to + n;
+    if (!endless()) {
+        to = to < 0 ? 0 : to >= s_n ? s_n - 1 : to;
+        if (to == s_to) {
+            ui_haptic(1); /* Ende */
+            return;
+        }
+    } else { /* schnell gedreht: die Symbole sollen folgen können */
+        const int near = (int)lroundf(s_pos);
+        to = to > near + AHEAD ? near + AHEAD : to < near - AHEAD ? near - AHEAD : to;
+        if (to == s_to) return;
     }
-    bool fast = abs(n) > 1 || dt_ms < SPIN_FAST_MS;
-    if (fast && s_n >= 2) {
-        /* Gehörte die letzte Raste schon zu diesem Drehen, steht die Auswahl bereits auf der nächsten App */
-        bool same = s_move_dir == dir && lv_tick_diff(now, s_move_t) < 4 * SPIN_FAST_MS;
-        int from = same ? s_prev_sel : s_sel;
-        if (!same) s_sel = wrap(s_sel + dir);
-        spin_start(from, dir, dt_ms);
-        ui_haptic(0);
-        return;
-    }
-    s_prev_sel = s_sel;
-    s_move_dir = dir;
-    s_move_t = now;
-    s_sel = wrap(s_sel + dir);
+    s_to = to;
+    s_sel = wrap(to);
     ui_haptic(0);
 }
 
@@ -692,13 +573,9 @@ static void update_input(void)
 
 static void pick_reset(void)
 {
-    spin_stop();
-    s_ball_show = 0;
-    s_ball_v = 0;
-    for (int i = 0; i < s_n; i++) {
-        s_grow[i] = i == s_sel ? 1.0f : 0.0f;
-        s_halo_a[i] = i == s_sel ? 1.0f : 0.0f;
-    }
+    s_to = s_sel;
+    s_pos = (float)s_sel;
+    s_held = false;
 }
 
 /* App-Auswahl öffnen; aus einer App heraus zoomt sie aus deren Symbol heraus (animate) */
@@ -711,6 +588,7 @@ static void pick_open_ex(bool animate)
         if (s_apps[s_front]->show) s_apps[s_front]->show(false);
     }
     pick_reset();
+    icons_build(); /* Design oder Glaseffekt geändert */
     lv_obj_set_hidden(s_pick, false);
     if (animate && s_front >= 0) {
         s_zoom_app = s_front;
@@ -790,36 +668,49 @@ static float sw_warm(void)
     return ((float)i + p) / (float)s_n;
 }
 
-/* Symbol unter dem Finger (oder -1); mit near: das Symbol, dessen Richtung dem Finger am nächsten ist */
-static int pick_hit(int x, int y, bool near)
-{
-    float dx = (float)(x - UI_R), dy = (float)(y - UI_R);
-    if (near) {
-        if (dx * dx + dy * dy < 70.0f * 70.0f) return -1; /* zu nah an der Mitte: keine Richtung */
-        float a = atan2f(dx, -dy); /* 0 auf 12 Uhr, im Uhrzeigersinn */
-        if (a < 0) a += 6.2831853f;
-        return (int)lroundf(a * (float)s_n / 6.2831853f) % s_n;
-    }
-    for (int i = 0; i < s_n; i++) {
-        int32_t cx, cy;
-        icon_center((float)i, &cx, &cy);
-        float ex = (float)(x - cx), ey = (float)(y - cy), r = ICON_D / 2 + 12;
-        if (ex * ex + ey * ey <= r * r) return i;
-    }
-    return -1;
-}
-
-/* Tippen auf ein Symbol öffnet diese App, auf die Mitte die gewählte */
+/* Tippen auf ein Symbol öffnet diese App; auf Name und Umgebung der Mitte die gewählte */
 static void pick_tap(int x, int y)
 {
-    int i = pick_hit(x, y, false);
-    if (i >= 0) {
-        s_sel = i;
-        app_open(i);
-        return;
+    for (int i = 0; i < s_n; i++) {
+        const float d = icon_off(i);
+        if (fabsf(d) > 1.2f) continue;
+        const float ex = (float)(x - icon_x(d)), ey = (float)(y - ICON_CY), rr = ICON_D / 2 * icon_scale(d) + 14;
+        if (ex * ex + ey * ey <= rr * rr) {
+            app_open(i);
+            return;
+        }
     }
-    float dx = (float)(x - UI_R), dy = (float)(y - UI_R), r = RING_R - ICON_D / 2;
-    if (dx * dx + dy * dy <= r * r) app_open(s_sel);
+    if (abs(x - UI_R) < 100 && abs(y - UI_R) < 160) app_open(s_sel);
+}
+
+/* Finger zieht waagrecht: Symbole folgen, beim Loslassen rastet die nächste App ein */
+static void pick_drag(int32_t dx)
+{
+    if (s_zoom_app >= 0) return;
+    if (!s_held) {
+        s_held = true;
+        s_held_pos = s_pos;
+    }
+    s_pos = s_held_pos - (float)dx / ICON_STEP;
+    if (!endless()) s_pos = fmaxf(-0.3f, fminf((float)s_n - 0.7f, s_pos));
+    const int near = (int)lroundf(s_pos);
+    if (wrap(near) != s_sel && (endless() || (near >= 0 && near < s_n))) {
+        s_sel = wrap(near);
+        ui_haptic(0);
+    }
+}
+
+static void pick_drop(int32_t dx)
+{
+    if (!s_held) return;
+    s_held = false;
+    int to = (int)lroundf(s_pos);
+    const int from = (int)lroundf(s_held_pos);
+    if (to == from && abs(dx) >= SWIPE_MIN) to += dx < 0 ? 1 : -1; /* kurzer Wisch: eine App weiter */
+    if (!endless()) to = to < 0 ? 0 : to >= s_n ? s_n - 1 : to;
+    if (wrap(to) != s_sel) ui_haptic(0);
+    s_to = to;
+    s_sel = wrap(to);
 }
 
 /* ------------------------------------------------------------------ Touch der eigenen Ansichten */
@@ -849,8 +740,11 @@ static void on_release(void)
         own_tap(s_touch.p0.x, s_touch.p0.y);
         return;
     }
-    if (!ui_wake()) return;
-    if (s_pick_open) return; /* Finger am Ring entlang: Auswahl ist schon gesetzt */
+    if (s_held) { /* auch wenn das Display beim Ziehen eingeschlafen ist */
+        pick_drop(dx);
+        return;
+    }
+    if (!ui_wake() || s_pick_open) return;
     if (is_settings(s_front)) set_swipe(dx, dy);
 }
 
@@ -878,9 +772,9 @@ static void input_cb(lv_event_t *e)
             }
             if (ui_sleeping()) return;
         }
-        if (s_touch.moved && s_pick_open && !ui_sleeping()) { /* Finger am Ring entlang wählt */
-            int v = pick_hit(p.x, p.y, true);
-            if (v >= 0) pick_select(v);
+        if (s_touch.moved && s_touch.axis == 1 && s_pick_open && !ui_sleeping() && !scr_wifi_showing()) {
+            ui_wake(); /* Bedienung: gedimmtes Display wird hell */
+            pick_drag(dx);
         }
     } else if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
         on_release();
@@ -974,7 +868,7 @@ static void sw_detent(int n, uint32_t dt_ms)
     if (scr_actions_open_now() && !(front_app() && !is_settings(s_front))) {
         scr_actions_turn(n);
     } else if (s_pick_open) {
-        pick_move(n, dt_ms);
+        pick_move(n);
     } else if (s_front >= 0 && s_apps[s_front]->detent) {
         s_apps[s_front]->detent(n, dt_ms);
     }
@@ -984,8 +878,8 @@ static void sw_key(int key)
 {
     if (s_pick_open) {
         if (!ui_wake()) return;
-        if (key == UI_KEY_UP || key == UI_KEY_LEFT) pick_move(-1, 1000);
-        else if (key == UI_KEY_DOWN || key == UI_KEY_RIGHT) pick_move(1, 1000);
+        if (key == UI_KEY_UP || key == UI_KEY_LEFT) pick_move(-1);
+        else if (key == UI_KEY_DOWN || key == UI_KEY_RIGHT) pick_move(1);
         else if (key == UI_KEY_ENTER) app_open(s_sel);
         return;
     }
