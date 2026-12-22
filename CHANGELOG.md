@@ -54,6 +54,7 @@ All notable changes to KnobCore are listed here. The format follows
 - App icons: dark disc with a light top-to-bottom gradient and a fine bright rim.
 
 ### Fixed
+- Wi-Fi starts reliably with several apps: until its driver is up, the user interface leaves more internal memory free.
 - Side-button menu: no third entry beyond the list, app icon instead of initials, hint line not cut off.
 - Turning the ring now always brightens a dimmed display, whichever app is in front (before, only apps
   that did it themselves, e.g. not the app picker).

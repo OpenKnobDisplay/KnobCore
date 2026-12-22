@@ -50,3 +50,6 @@ void sk_board_check_display(void);
 /** Gemeinsamer I2C-Bus der Platine (Touch, AXP2101, Codecs, Lagesensor), wie ihn der Board-Manager unter
  *  „i2c_master“ eingerichtet hat. NULL, solange er nicht läuft (Touch startet ihn). */
 i2c_master_bus_handle_t sk_board_i2c_bus(void);
+
+/** WLAN-Treiber gestartet: LVGL darf ab jetzt mehr vom internen RAM belegen (sk_lv_mem.c). */
+void sk_lv_mem_wifi_started(void);

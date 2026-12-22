@@ -495,6 +495,8 @@ void knob_start(const knob_app_t *app)
     if (sk_wifi_start(&web) != ESP_OK) {
         ESP_LOGE(TAG, "WLAN startet nicht"); /* Oberfläche und App laufen trotzdem */
     }
+    log_memory("WLAN-Treiber gestartet");
+    sk_lv_mem_wifi_started(); /* der Treiber hat seine Puffer: LVGL darf wieder mehr intern belegen */
     if (sk_time_start() != ESP_OK) ESP_LOGW(TAG, "Zeitabgleich startet nicht");
     if (sk_wifi_wait_connected(30000)) {
         log_memory("WLAN verbunden");

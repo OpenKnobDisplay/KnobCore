@@ -15,11 +15,22 @@
  */
 #include "esp_heap_caps.h"
 #include "lvgl.h"
+#include "sk_board.h"
 
 #include <stdlib.h>
 
 #define SMALL_MAX      2048        /* bis zu dieser Größe intern versuchen */
 #define INTERNAL_FLOOR (80 * 1024) /* so viel interner RAM bleibt immer für WLAN und Co. */
+/* … und so viel, bis der WLAN-Treiber gestartet ist: Er holt sich seine Puffer auf einmal. Beim Start zeichnet
+ * die Oberfläche gleichzeitig alles vorab; mit mehreren Apps blieb ihm sonst zu wenig (kein WLAN). */
+#define INTERNAL_FLOOR_BOOT (190 * 1024) /* gemessen: der Treiber braucht gut 100 KB */
+
+static volatile size_t s_floor = INTERNAL_FLOOR_BOOT;
+
+void sk_lv_mem_wifi_started(void)
+{
+    s_floor = INTERNAL_FLOOR;
+}
 
 void lv_mem_init(void)
 {
@@ -43,7 +54,7 @@ void lv_mem_remove_pool(lv_mem_pool_t pool)
 
 void *lv_malloc_core(size_t size)
 {
-    if (size <= SMALL_MAX && heap_caps_get_free_size(MALLOC_CAP_INTERNAL) > INTERNAL_FLOOR + size) {
+    if (size <= SMALL_MAX && heap_caps_get_free_size(MALLOC_CAP_INTERNAL) > s_floor + size) {
         void *p = heap_caps_malloc(size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         if (p) return p;
     }
