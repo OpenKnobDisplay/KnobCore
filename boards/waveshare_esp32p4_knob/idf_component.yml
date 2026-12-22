@@ -1,7 +1,8 @@
 # Abhängigkeiten des Boards aus der ESP-Komponenten-Registry (components.espressif.com).
 # idf.py lädt sie beim Bauen nach managed_components/ und hält die genauen Stände in
 # dependencies.lock des Projekts fest. Eine App braucht nur dieses Board als Abhängigkeit; Kern und
-# esp-extconn kommen von hier mit (aus demselben Stand des Repos KnobCore).
+# esp-extconn kommen von hier mit (aus demselben Stand des Repos KnobCore). Vor jedem neuen Tag die zwei
+# Angaben „version: v…“ unten auf diesen Tag setzen (README, „Versionen“).
 dependencies:
   idf: ">=6.1"
   lvgl/lvgl:
@@ -30,9 +31,9 @@ dependencies:
   espressif/esp-extconn:
     git: https://github.com/OpenKnobDisplay/KnobCore.git
     path: components/esp-extconn
-    version: main
+    version: v0.1.0
   # Der Kern (Oberfläche, Einstellungen, WLAN-Einrichtung, Sprachen)
   timo-g/knobcore:
     git: https://github.com/OpenKnobDisplay/KnobCore.git
     path: knobcore
-    version: main
+    version: v0.1.0

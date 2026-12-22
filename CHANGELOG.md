@@ -6,6 +6,10 @@ All notable changes to KnobCore are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] – 2026-12-22
+
+First tagged version, used by SoKnob, HomeKnob and KnobOS. The apps now use a fixed version instead of `main`.
+
 ### Added
 - Repository set up (README, license, changelog).
 - Core taken over from SoKnob with its history: UI shell, widgets, glass design, settings store,

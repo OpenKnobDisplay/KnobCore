@@ -5,8 +5,8 @@ Drehring, Touch, Akku): Board, Display, Touch, Drehring, Gehäusetaste, Akku, WL
 Updates über WLAN (OTA) und der Rahmen der Oberfläche (Standby mit Uhr, Helligkeit, Hinweise, Einstellungen,
 UI-Bausteine für den runden Bildschirm mit Glas-Design, LVGL 9).
 
-> **Status: frisch aus [SoKnob](https://github.com/OpenKnobDisplay/SoKnob) herausgelöst.** Die Schnittstellen können
-> sich noch ändern, solange es nur eine App gibt.
+> **Status: 0.x.** Die Schnittstellen können sich noch ändern; Apps binden deshalb eine feste Version ein
+> (siehe [Versionen](#versionen)).
 
 ## Wer nutzt KnobCore?
 
@@ -41,11 +41,11 @@ dependencies:
   timo-g/waveshare_esp32p4_knob:
     git: https://github.com/OpenKnobDisplay/KnobCore.git
     path: boards/waveshare_esp32p4_knob
-    version: main        # Releases: ein Tag, z. B. v0.1.0
+    version: v0.1.0      # fester Stand, siehe „Versionen“
 ```
 
 `idf.py` lädt das beim Bauen nach `managed_components/` und hält den genauen Stand in `dependencies.lock`
-fest. Neuen Stand holen: `idf.py update-dependencies`. `app_main()` ruft dann nur `knob_start()` auf
+fest. Neuen Stand holen: Version hochsetzen, dann `idf.py update-dependencies`. `app_main()` ruft dann nur `knob_start()` auf
 (`knob_main.h`) mit dem Modul, dem Namen und dem eigenen Start der App.
 
 **PC (Simulator, Tests):** mit CMake `FetchContent` (`SOURCE_SUBDIR knobcore`); das liefert die
@@ -55,6 +55,19 @@ Bibliotheken `knob_base`, `knob_i18n`, `knob_setup` und mit LVGL `knob_ui`. Übe
 
 **Lokal am Kern entwickeln:** Die Umgebungsvariable `KNOBCORE_PATH` auf diese Arbeitskopie setzen. Die App
 nimmt dann (bei SoKnob eingebaut) die lokalen Komponenten statt der von GitHub.
+
+## Versionen
+
+Jeder Stand für die Apps bekommt einen Tag (`v0.1.0`), die Änderungen stehen im [CHANGELOG](CHANGELOG.md).
+Auf `main` wird weiterentwickelt; Apps wechseln erst, wenn sie ihre Version hochsetzen.
+
+- Mittlere Zahl (0.1 → 0.2): Eine Schnittstelle hat sich geändert, Apps müssen angepasst werden.
+- Letzte Zahl (0.1.0 → 0.1.1): Fehlerbehebungen und Ergänzungen, Apps bauen unverändert weiter.
+
+Neue Version: In `boards/waveshare_esp32p4_knob/idf_component.yml` beide Angaben `version: v…` auf den neuen
+Tag setzen (Kern und esp-extconn kommen so aus demselben Stand), CHANGELOG-Überschrift setzen, committen,
+`git tag -a vX.Y.Z`. In jeder App dann `main/idf_component.yml` und `KNOBCORE_GIT_TAG` (CMake) gleich setzen.
+KnobOS und die Apps darin brauchen dieselbe Version.
 
 ## Sprachen
 
