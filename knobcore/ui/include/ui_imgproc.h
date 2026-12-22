@@ -46,6 +46,10 @@ void ui_img_to_rgb565(const uint8_t *src, int w, int h, uint16_t *dst, bool dith
  *  deutlich besser als das Raster, kostet aber etwas mehr Rechenzeit (einmal beim Vorab-Rechnen). Braucht
  *  2 × (w + 2) × 3 int16 Hilfsspeicher; ohne Speicher fällt es auf das Raster zurück. */
 void ui_img_to_rgb565_fine(const uint8_t *src, int w, int h, uint16_t *dst);
+/** Kleines RGB888-Bild (weicher Verlauf, Frost) in einem Zug auf w × h vergrößern, Helligkeit anpassen und mit
+ *  Fehlerverteilung nach RGB565 bringen. Ersetzt resize + color + to_rgb565_fine: kein großes Zwischenbild, ganze
+ *  Zahlen statt Gleitkomma (auf dem Gerät mehrfach schneller) und feiner, weil nicht auf 8 Bit gerundet wird. */
+void ui_img_upscale_rgb565_fine(const uint8_t *src, int sw, int sh, float brightness, uint16_t *dst, int w, int h);
 
 /** Helligkeit eines RGB888-Bilds (0…1), hell gewichtet: Mittel aus Durchschnitt und 90-%-Wert, damit
  *  große helle Flächen nicht im Durchschnitt untergehen. Jedes step-te Pixel wird gezählt. */

@@ -96,16 +96,11 @@ static const lv_image_dsc_t *gradient_backdrop(void)
     int k = s_grad_cur < 0 ? 0 : 1 - s_grad_cur;
     size_t n = (size_t)UI_D * UI_D;
     if (!s_grad_bd[k]) s_grad_bd[k] = malloc(n * 2);
-    uint8_t *tmp = malloc(n * 3);
-    if (!s_grad_bd[k] || !tmp) {
-        free(tmp);
+    if (!s_grad_bd[k]) {
         return s_grad_cur >= 0 ? &s_grad_dsc[s_grad_cur] : NULL;
     }
     int fs = UI_GLASS_FROST_SIZE(UI_D);
-    ui_img_resize(src, fs, fs, tmp, UI_D, UI_D);
-    ui_img_color(tmp, n, 1.0f, UI_GLASS_BACKDROP);
-    ui_img_to_rgb565(tmp, UI_D, UI_D, s_grad_bd[k], true);
-    free(tmp);
+    ui_img_upscale_rgb565_fine(src, fs, fs, UI_GLASS_BACKDROP, s_grad_bd[k], UI_D, UI_D);
     lv_image_dsc_t *d = &s_grad_dsc[k];
     lv_image_cache_drop(d);
     memset(d, 0, sizeof *d);

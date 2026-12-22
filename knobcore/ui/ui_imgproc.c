@@ -333,6 +333,65 @@ void ui_img_to_rgb565_fine(const uint8_t *src, int w, int h, uint16_t *dst)
     free(err);
 }
 
+void ui_img_upscale_rgb565_fine(const uint8_t *src, int sw, int sh, float brightness, uint16_t *dst, int w, int h)
+{
+    /* Zeilen erst senkrecht mischen (nur sw Werte), dann waagerecht: ganze Zahlen, Werte in 1/256 Stufe.
+     * Spalten und Gewichte sind für alle Zeilen gleich und werden einmal gerechnet. */
+    enum { F = 8 };
+    typedef struct {
+        uint16_t a, b; /* Nachbarspalten × 3 */
+        int32_t t;     /* Gewicht von b, 0…256 */
+    } col_t;
+    col_t *col = malloc((size_t)w * sizeof *col);
+    int32_t *row = malloc((size_t)sw * 3 * sizeof *row);
+    int32_t *err = calloc((size_t)2 * (w + 2) * 3, sizeof *err);
+    if (!col || !row || !err) {
+        memset(dst, 0, (size_t)w * h * 2); /* kein Speicher: schwarz statt Zufallswerten */
+        goto done;
+    }
+    for (int x = 0; x < w; x++) {
+        float fx = (x + 0.5f) * sw / w - 0.5f;
+        int x0 = (int)floorf(fx);
+        col[x].t = (int32_t)((fx - x0) * 256 + 0.5f);
+        col[x].a = (uint16_t)((x0 < 0 ? 0 : x0 >= sw ? sw - 1 : x0) * 3);
+        col[x].b = (uint16_t)((x0 + 1 < 0 ? 0 : x0 + 1 >= sw ? sw - 1 : x0 + 1) * 3);
+    }
+    const int32_t br = (int32_t)(brightness * 256 + 0.5f);
+    for (int y = 0; y < h; y++) {
+        float fy = (y + 0.5f) * sh / h - 0.5f;
+        int y0 = (int)floorf(fy);
+        int32_t ty = (int32_t)((fy - y0) * 256 + 0.5f);
+        const uint8_t *ra = src + (size_t)(y0 < 0 ? 0 : y0 >= sh ? sh - 1 : y0) * sw * 3;
+        const uint8_t *rb = src + (size_t)(y0 + 1 < 0 ? 0 : y0 + 1 >= sh ? sh - 1 : y0 + 1) * sw * 3;
+        for (int i = 0; i < sw * 3; i++) row[i] = (((ra[i] << F) + (rb[i] - ra[i]) * ty) * br) >> 8;
+        int32_t *cur = err + (size_t)(y & 1) * (w + 2) * 3, *nxt = err + (size_t)((y + 1) & 1) * (w + 2) * 3;
+        memset(nxt, 0, (size_t)(w + 2) * 3 * sizeof *nxt);
+        const int d = y & 1 ? -3 : 3; /* Zeilen im Wechsel: keine Schlieren in eine Richtung */
+        for (int i = 0; i < w; i++) {
+            const int x = y & 1 ? w - 1 - i : i;
+            const int32_t *ca = row + col[x].a, *cb = row + col[x].b, t = col[x].t;
+            int32_t *ec = cur + (x + 1) * 3, *en = nxt + (x + 1) * 3;
+            int q[3];
+            for (int c = 0; c < 3; c++, ec++, en++) {
+                const int bits = c == 1 ? 6 : 5, max = (1 << bits) - 1;
+                int32_t v = ca[c] + (((cb[c] - ca[c]) * t) >> 8) + (*ec + 8) / 16;
+                v = v < 0 ? 0 : v > (255 << F) ? 255 << F : v;
+                q[c] = (int)((v * max + (255 << (F - 1))) / (255 << F));
+                const int32_t e = v - (q_back(q[c], bits) << F);
+                ec[d] += e * 7;
+                en[-d] += e * 3;
+                en[0] += e * 5;
+                en[d] += e;
+            }
+            dst[(size_t)y * w + x] = (uint16_t)((q[0] << 11) | (q[1] << 5) | q[2]);
+        }
+    }
+done:
+    free(col);
+    free(row);
+    free(err);
+}
+
 void ui_img_vgrad_rgb565(const uint8_t top[3], const uint8_t bottom[3], int w, int h, uint16_t *dst)
 {
     for (int y = 0; y < h; y++) {
