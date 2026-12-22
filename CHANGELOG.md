@@ -16,6 +16,7 @@ All notable changes to KnobCore are listed here. The format follows
 - App switcher (`ui_apps`) for firmware with several apps, with splash screen and Settings app.
 - Header: offset `dy` for apps that need it lower; with more than 8 pages the dots show a window that follows
   the current page (smaller dots at the edge when more pages follow).
+- Module hook `keep_on()`: no dimming or standby while an app waits for something (at most 10 minutes).
 - `ui_glass_place_frost()`: glass over a fixed frost, so an app can keep one ready surface per colour.
 - Waking from the standby clock fades the clock out over the app instead of cutting.
 - `ui_img_to_rgb565_fine()`: RGB565 conversion with error diffusion for smoother dark gradients.

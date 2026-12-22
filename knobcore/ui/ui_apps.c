@@ -1113,6 +1113,11 @@ static bool sw_online(void)
     return false;
 }
 
+static bool sw_keep_on(void)
+{
+    return front_app() && s_apps[s_front]->keep_on && s_apps[s_front]->keep_on();
+}
+
 static bool sw_busy(void)
 {
     for (int i = 0; i < s_n; i++)
@@ -1203,6 +1208,7 @@ static const ui_module_t SWITCHER = {
     .at_home = sw_at_home,
     .online = sw_online,
     .busy = sw_busy,
+    .keep_on = sw_keep_on,
     .accent_hint = sw_accent_hint,
     .accent_changed = sw_accent_changed,
     .button = sw_button,

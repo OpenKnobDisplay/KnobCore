@@ -404,6 +404,19 @@ void ui_power_state(ui_power_state_t *out)
     else out->mode = s_dimmed ? UI_PM_DIMMED : UI_PM_ACTIVE;
 }
 
+/* Modul wartet auf etwas, das man sehen soll: hell lassen, aber nicht endlos (Akku) */
+#define UI_KEEP_ON_MAX_MS (10 * 60 * 1000u)
+static bool keep_on(uint32_t now)
+{
+    static bool was;
+    const int32_t idle = (int32_t)(now - s_last_input);
+    const bool want = !s_sleeping && s_mod->keep_on && s_mod->keep_on();
+    const bool on = want && idle < (int32_t)UI_KEEP_ON_MAX_MS;
+    if (was && !want && !s_sleeping) s_last_input = now; /* fertig: das Ergebnis nicht sofort dimmen */
+    was = on;
+    return on;
+}
+
 static void step_power(uint32_t now, float dt)
 {
     /* now stammt vom Taktbeginn; eine Eingabe im selben Takt setzt s_last_input danach. lv_tick_diff
@@ -411,11 +424,12 @@ static void step_power(uint32_t now, float dt)
      * Tippen auf „WLAN“ (Start des Hotspots dauert) die Uhr statt der Einrichtung. */
     /* Ein Update lädt: weder dimmen noch schlafen noch zurückspringen, der Fortschritt bleibt sichtbar */
     if (scr_opts_ota_running()) s_last_input = now;
+    const bool keep = keep_on(now);
     int32_t since = (int32_t)(now - s_last_input);
     uint32_t idle = since > 0 ? (uint32_t)since : 0;
-    if (!s_sleeping && ui_cfg.sleep_after && idle >= (uint32_t)ui_cfg.sleep_after * 1000) {
+    if (!s_sleeping && !keep && ui_cfg.sleep_after && idle >= (uint32_t)ui_cfg.sleep_after * 1000) {
         enter_sleep(0, true);
-    } else if (!s_dimmed && !s_sleeping && ui_cfg.dim_after && idle >= (uint32_t)ui_cfg.dim_after * 1000) {
+    } else if (!s_dimmed && !s_sleeping && !keep && ui_cfg.dim_after && idle >= (uint32_t)ui_cfg.dim_after * 1000) {
         s_dimmed = true;
     }
     /* Ohne Bedienung zur Startansicht des Moduls (es prüft selbst, ob es passt). Nicht, solange das

@@ -58,6 +58,9 @@ typedef struct ui_module_s {
     bool (*online)(void);
     /* Modul ist beschäftigt (z. B. Musik läuft): Funkchip bleibt im Standby an, Ausschalten wartet. */
     bool (*busy)(void);
+    /* Display soll ohne Bedienung hell bleiben (z. B. Suche läuft, Code zum Ablesen): kein Dimmen, kein
+     * Standby, höchstens UI_KEEP_ON_MAX_MS nach der letzten Bedienung. Endet es, zählt das wie eine Bedienung. */
+    bool (*keep_on)(void);
     /* Akzentfarbe aus dem Inhalt (z. B. Cover), wenn die Einstellung „Akzentfarbe“ auf automatisch steht.
      * false = keine, dann gilt die feste Farbe. */
     bool (*accent_hint)(lv_color_t *out);
