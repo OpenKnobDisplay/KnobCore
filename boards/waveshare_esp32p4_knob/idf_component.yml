@@ -28,11 +28,11 @@ dependencies:
   # Apache-2.0) mit Neustart des Coprozessors ohne Neustart des Geräts (esp_extconn_power_off/
   # esp_extconn_restart), damit er im Standby ganz aus sein kann.
   espressif/esp-extconn:
-    git: https://github.com/timo-g/KnobCore.git
+    git: https://github.com/OpenKnobDisplay/KnobCore.git
     path: components/esp-extconn
     version: main
   # Der Kern (Oberfläche, Einstellungen, WLAN-Einrichtung, Sprachen)
   timo-g/knobcore:
-    git: https://github.com/timo-g/KnobCore.git
+    git: https://github.com/OpenKnobDisplay/KnobCore.git
     path: knobcore
     version: main

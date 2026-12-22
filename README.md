@@ -5,16 +5,16 @@ Drehring, Touch, Akku): Board, Display, Touch, Drehring, Gehäusetaste, Akku, WL
 Updates über WLAN (OTA) und der Rahmen der Oberfläche (Standby mit Uhr, Helligkeit, Hinweise, Einstellungen,
 UI-Bausteine für den runden Bildschirm mit Glas-Design, LVGL 9).
 
-> **Status: frisch aus [SoKnob](https://github.com/timo-g/SoKnob) herausgelöst.** Die Schnittstellen können
+> **Status: frisch aus [SoKnob](https://github.com/OpenKnobDisplay/SoKnob) herausgelöst.** Die Schnittstellen können
 > sich noch ändern, solange es nur eine App gibt.
 
 ## Wer nutzt KnobCore?
 
 | Projekt | Was |
 |---|---|
-| [SoKnob](https://github.com/timo-g/SoKnob) | Fernbedienung für Sonos-Lautsprecher (eine App) |
-| [HomeKnob](https://github.com/timo-g/HomeKnob) | Smarthome-Steuerung per MQTT (geplant) |
-| [KnobOS](https://github.com/timo-g/KnobOS) | Firmware mit mehreren Apps, umgeschaltet mit der Gehäusetaste (geplant) |
+| [SoKnob](https://github.com/OpenKnobDisplay/SoKnob) | Fernbedienung für Sonos-Lautsprecher (eine App) |
+| [HomeKnob](https://github.com/OpenKnobDisplay/HomeKnob) | Smarthome-Steuerung per MQTT (geplant) |
+| [KnobOS](https://github.com/OpenKnobDisplay/KnobOS) | Firmware mit mehreren Apps, umgeschaltet mit der Gehäusetaste (geplant) |
 
 Ein Fix in KnobCore gilt damit für alle Projekte.
 
@@ -39,7 +39,7 @@ mit:
 ```yaml
 dependencies:
   timo-g/waveshare_esp32p4_knob:
-    git: https://github.com/timo-g/KnobCore.git
+    git: https://github.com/OpenKnobDisplay/KnobCore.git
     path: boards/waveshare_esp32p4_knob
     version: main        # Releases: ein Tag, z. B. v0.1.0
 ```
