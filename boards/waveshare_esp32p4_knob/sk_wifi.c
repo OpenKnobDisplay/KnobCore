@@ -32,6 +32,7 @@
 #include "esp_log.h"
 #include "esp_heap_caps.h"
 #include "esp_netif.h"
+#include "esp_netif_net_stack.h"
 #include "esp_pthread.h"
 #include "esp_random.h"
 #include "esp_system.h"
@@ -41,6 +42,9 @@
 #include "freertos/event_groups.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "lwip/dhcp.h"
+#include "lwip/dns.h"
+#include "lwip/prot/dhcp.h"
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "sk_settings.h"
@@ -140,8 +144,12 @@ static bool drv_load(sk_wifi_creds_t *c)
     return false;
 }
 
+/* Zugangsdaten neu oder gelöscht: gemerkten Schlüssel und Adresse verwerfen */
+static void creds_changed(void);
+
 static bool drv_save(const sk_wifi_creds_t *c)
 {
+    creds_changed();
     nvs_handle_t h;
     if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) return false;
     bool ok = nvs_set_str(h, "ssid", c->ssid) == ESP_OK && nvs_set_str(h, "pass", c->pass) == ESP_OK &&
@@ -153,6 +161,7 @@ static bool drv_save(const sk_wifi_creds_t *c)
 
 static void drv_erase(void)
 {
+    creds_changed();
     nvs_handle_t h;
     if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) return;
     nvs_erase_key(h, "ssid");
@@ -218,6 +227,105 @@ static bool find_best_ap(const char *ssid, uint8_t bssid[6], int8_t *rssi, uint8
 static uint8_t s_last_bssid[6], s_last_ch;
 static bool s_have_last, s_quick;
 
+/* Abgeleiteter Schlüssel (PMK) des letzten WPA2-Netzes. Ihn aus dem Passwort zu berechnen, sind 4096 Runden
+ * SHA-1; beim direkten Verbinden bekommt der Treiber deshalb gleich das Ergebnis (64 Hex-Zeichen).
+ * Sicherheit: nur im RAM, nie in NVS oder Log; er gilt nur für genau diesen Namen und dieses Passwort und wird
+ * bei „WLAN vergessen“ und neuen Zugangsdaten überschrieben. Nur für reine WPA2-Netze: WPA3 (SAE) handelt je
+ * Verbindung einen neuen Schlüssel aus und braucht dafür das Passwort. Passt er nicht, nimmt der nächste
+ * Versuch wieder das Passwort. */
+static struct {
+    bool ok;
+    sk_wifi_creds_t cred;
+    uint8_t key[32];
+} s_pmk;
+static bool s_last_wpa2; /* letzter Access Point konnte nur WPA2 */
+
+/* Dieselbe Funktion, die der WPA-Teil von ESP-IDF nutzt (nicht in einer öffentlichen Kopfdatei) */
+extern int pbkdf2_sha1(const char *passphrase, const uint8_t *ssid, size_t ssid_len, int iterations, uint8_t *buf,
+                       size_t buflen);
+
+static void pmk_forget(void) { sk_wipe(&s_pmk, sizeof s_pmk); }
+
+static void pmk_use(const sk_wifi_creds_t *c, wifi_config_t *cfg)
+{
+    size_t n = strlen(c->pass);
+    if (!s_last_wpa2 || n < 8 || n > 63) return;
+    if (!s_pmk.ok || strcmp(s_pmk.cred.ssid, c->ssid) || strcmp(s_pmk.cred.pass, c->pass)) {
+        pmk_forget();
+        if (pbkdf2_sha1(c->pass, (const uint8_t *)c->ssid, strlen(c->ssid), 4096, s_pmk.key, sizeof s_pmk.key) != 0) {
+            pmk_forget();
+            return;
+        }
+        s_pmk.cred = *c;
+        s_pmk.ok = true;
+    }
+    static const char HEX[] = "0123456789abcdef";
+    for (int i = 0; i < 32; i++) { /* genau 64 Zeichen, ohne Ende-Zeichen (so erlaubt) */
+        cfg->sta.password[2 * i] = (uint8_t)HEX[s_pmk.key[i] >> 4];
+        cfg->sta.password[2 * i + 1] = (uint8_t)HEX[s_pmk.key[i] & 15];
+    }
+}
+
+/* Letzte Adresse sofort wieder benutzen: Beim direkten Verbinden mit demselben Access Point gilt sie schon,
+ * während der Router sie noch bestätigt. Der DHCP-Client läuft dabei ganz normal: Bestätigt der Router die
+ * Adresse, ändert sich nichts; vergibt er eine andere, setzt lwIP sie sofort (kein Warten auf einen Fehlschlag),
+ * und die Apps verbinden sich neu. Nur innerhalb der Leihfrist – so lange gibt der Router die Adresse niemand
+ * anderem –, nur im RAM, also nicht nach dem Einschalten. */
+#define LEASE_MARGIN_S 120
+static struct {
+    ip4_addr_t ip, mask, gw;
+    ip_addr_t dns;
+    int64_t until_us; /* Ende der Leihfrist (esp_timer), 0 = keine */
+} s_lease;
+static bool s_lease_try;  /* dieses Verbinden darf sie nutzen */
+static uint32_t s_ip_now; /* den Apps gemeldete Adresse */
+
+/* Vor dem Ausschalten des Funkchips: bestätigte Adresse und Restzeit merken (lwIP-Task) */
+static esp_err_t lease_note(void *arg)
+{
+    (void)arg;
+    struct netif *nif = esp_netif_get_netif_impl(s_sta_netif);
+    struct dhcp *d = nif ? netif_dhcp_data(nif) : NULL;
+    if (!d || (d->state != DHCP_STATE_BOUND && d->state != DHCP_STATE_RENEWING && d->state != DHCP_STATE_REBINDING))
+        return ESP_OK; /* nicht bestätigt: die alte Frist gilt weiter */
+    int64_t left = ((int64_t)d->t0_timeout - d->lease_used) * DHCP_COARSE_TIMER_SECS - LEASE_MARGIN_S;
+    ip4_addr_copy(s_lease.ip, *netif_ip4_addr(nif));
+    ip4_addr_copy(s_lease.mask, *netif_ip4_netmask(nif));
+    ip4_addr_copy(s_lease.gw, *netif_ip4_gw(nif));
+    s_lease.dns = *dns_getserver(0);
+    s_lease.until_us = left > 0 ? esp_timer_get_time() + left * 1000000 : 0;
+    return ESP_OK;
+}
+
+/* Verbunden, der DHCP-Client fragt schon: Adresse vorläufig setzen (lwIP-Task). esp_netif meldet daraufhin
+ * GOT_IP wie bei einer Antwort des Routers. */
+static esp_err_t lease_apply(void *arg)
+{
+    (void)arg;
+    struct netif *nif = esp_netif_get_netif_impl(s_sta_netif);
+    struct dhcp *d = nif ? netif_dhcp_data(nif) : NULL;
+    if (!d || d->state == DHCP_STATE_OFF || !netif_is_up(nif) || !ip4_addr_isany(netif_ip4_addr(nif))) return ESP_FAIL;
+    dns_setserver(0, &s_lease.dns);
+    netif_set_addr(nif, &s_lease.ip, &s_lease.mask, &s_lease.gw);
+    return ESP_OK;
+}
+
+static void creds_changed(void)
+{
+    pmk_forget();
+    memset(&s_lease, 0, sizeof s_lease);
+}
+
+/* Muss nach dem Standard-Handler von ESP-IDF laufen (der startet DHCP), deshalb eigens für dieses Ereignis
+ * angemeldet: Handler für alle Ereignisse (on_event) kommen vor denen für ein bestimmtes. */
+static void on_sta_connected(void *arg, esp_event_base_t base, int32_t id, void *data)
+{
+    (void)arg, (void)base, (void)id, (void)data;
+    bool use = s_lease_try && s_lease.until_us > esp_timer_get_time();
+    s_lease_try = false;
+    if (use && esp_netif_tcpip_exec(lease_apply, NULL) == ESP_OK) ESP_LOGI(TAG, "Adresse wie zuletzt, Router bestätigt noch");
+}
+
 static void drv_connect(const sk_wifi_creds_t *c)
 {
     wifi_config_t cfg = {0};
@@ -242,7 +350,9 @@ static void drv_connect(const sk_wifi_creds_t *c)
     int n = 0;
     bool quick = s_quick && s_have_last && !s_ap_on;
     s_quick = false;
+    s_lease_try = quick;
     if (quick) {
+        pmk_use(c, &cfg);
         memcpy(cfg.sta.bssid, s_last_bssid, 6);
         cfg.sta.bssid_set = true;
         cfg.sta.channel = s_last_ch;
@@ -256,7 +366,7 @@ static void drv_connect(const sk_wifi_creds_t *c)
         ESP_LOGI(TAG, "Access Point gewählt: %d dBm, Kanal %u (%d mit diesem Namen)", rssi, ch, n);
     }
     esp_err_t err = esp_wifi_set_config(WIFI_IF_STA, &cfg);
-    memset(&cfg, 0, sizeof cfg); /* Kopie des Passworts auf dem Stack löschen */
+    sk_wipe(&cfg, sizeof cfg); /* Kopie des Passworts auf dem Stack löschen */
     if (err == ESP_OK) err = esp_wifi_connect();
     if (err == ESP_OK) s_sta_busy = true;
     if (err != ESP_OK) {
@@ -495,9 +605,12 @@ static void drv_radio(bool on)
     if (!on) {
         if (!s_radio_off) {
             s_sta_busy = false;
+            esp_netif_tcpip_exec(lease_note, NULL);
             esp_wifi_stop();
             esp_extconn_power_off();
             s_radio_off = true;
+            s_ip_now = 0;
+            if (s_web.online) s_web.online(false); /* nicht auf die Meldung des Treibers verlassen */
             ESP_LOGW(TAG, "Funkchip aus (Standby)");
         }
         xSemaphoreGive(s_radio_lock);
@@ -595,6 +708,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
             err = SK_NET_ERR_TIMEOUT; /* „verlassen“, ohne dass wir es wollten */
         }
         ESP_LOGW(TAG, "Getrennt, Grund %u (%s)", d->reason, err ? sk_net_err_name(err) : "selbst getrennt");
+        s_ip_now = 0;
         if (s_web.online) s_web.online(false);
         sk_net_event(SK_EV_DISCONNECTED, err);
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
@@ -605,6 +719,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
             memcpy(s_last_bssid, ap.bssid, 6);
             s_last_ch = ap.primary;
             s_have_last = true;
+            s_last_wpa2 = ap.authmode == WIFI_AUTH_WPA2_PSK || ap.authmode == WIFI_AUTH_WPA_WPA2_PSK;
             uint8_t hint[7];
             memcpy(hint, ap.bssid, 6);
             hint[6] = ap.primary;
@@ -616,7 +731,12 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         }
         s_own_leave = false;
         xEventGroupSetBits(s_events, BIT_CONNECTED);
-        if (s_web.online) s_web.online(true);
+        if (s_web.online) {
+            /* Router hat statt der vorläufigen eine andere Adresse vergeben: Verbindungen neu aufbauen */
+            if (s_ip_now && s_ip_now != e->ip_info.ip.addr) s_web.online(false);
+            s_web.online(true);
+        }
+        s_ip_now = e->ip_info.ip.addr;
         sk_net_event(SK_EV_GOT_IP, 0);
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STACONNECTED) {
         count_phones(+1);
@@ -711,6 +831,8 @@ esp_err_t sk_wifi_start(const sk_wifi_web_t *web)
      * und kommen bei jedem Verbinden von dort (sk_net). */
     ESP_RETURN_ON_ERROR(esp_wifi_set_storage(WIFI_STORAGE_RAM), TAG, "Speicherort");
     ESP_RETURN_ON_ERROR(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_event, NULL), TAG, "Ereignisse");
+    ESP_RETURN_ON_ERROR(esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_CONNECTED, on_sta_connected, NULL), TAG,
+                        "Ereignisse");
     ESP_RETURN_ON_ERROR(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_event, NULL), TAG, "Ereignisse");
     ESP_RETURN_ON_ERROR(esp_wifi_set_mode(WIFI_MODE_STA), TAG, "Modus");
     ESP_RETURN_ON_ERROR(esp_wifi_start(), TAG, "Start");
