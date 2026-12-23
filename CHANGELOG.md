@@ -6,6 +6,10 @@ All notable changes to KnobCore are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- A new accent colour now reaches the arcs shown while editing a setting, the buttons of the classic design and the
+  loading circle at once; they kept the old colour until the next restart.
+
 ## [0.1.0] – 2026-12-22
 
 First tagged version, used by SoKnob, HomeKnob and KnobOS. The apps now use a fixed version instead of `main`.

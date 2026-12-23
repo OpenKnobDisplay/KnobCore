@@ -317,6 +317,8 @@ void ui_initials(const char *name, char out[8]);
 /** Platzhalterfarben aus dem Namen (gleich für gleiche Namen). */
 void ui_seed_colors(const char *seed, lv_color_t *c1, lv_color_t *c2);
 
+/** Farbe aller Ladeanzeigen (setzt der Rahmen, wenn sich die Einstellung „Akzentfarbe“ ändert). */
+void ui_spinner_color(lv_color_t c);
 /** Ladeanzeige (drehender Bogen). */
 lv_obj_t *ui_spinner_create(lv_obj_t *parent, int32_t cx, int32_t cy, int32_t r);
 

@@ -30,7 +30,7 @@ static lv_obj_t *s_label, *s_value;                         /* gewählter Wert *
 static lv_obj_t *s_track, *s_fill, *s_knob, *s_zero;        /* Regler */
 static lv_obj_t *s_switch, *s_switch_knob;                  /* Schalter */
 static lv_obj_t *s_choice[8];                               /* Auswahlpunkte */
-static lv_obj_t *s_edit_arc[2];                             /* grüne Bögen beim Bearbeiten */
+static lv_obj_t *s_edit_arc[2];                             /* Bögen beim Bearbeiten */
 static lv_obj_t *s_rows[ROW_POOL];
 static lv_obj_t *s_pos[MAX_DOTS];                           /* Positionspunkte am Rand */
 static void (*s_hide_others)(void); /* andere Ansichten im selben Behälter ausblenden (Modul) */
@@ -599,8 +599,10 @@ void scr_opts_render(const char *title, const char *subtitle, const char *key, c
                     ui_bg(s_choice[j], on ? (editing ? UI_COL_ACCENT : UI_COL_LIGHT) : UI_COL_TRACK);
                 }
             }
-            ui_vis(s_edit_arc[0], !editing);
-            ui_vis(s_edit_arc[1], !editing);
+            for (int a = 0; a < 2; a++) {
+                ui_vis(s_edit_arc[a], !editing);
+                ui_style_color(s_edit_arc[a], LV_STYLE_ARC_COLOR, UI_COL_ACCENT, LV_PART_MAIN); /* folgt der Einstellung */
+            }
         } else {
             lv_obj_t *r = s_rows[i % ROW_POOL];
             char t[64];

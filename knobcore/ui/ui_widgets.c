@@ -256,6 +256,7 @@ void ui_pill_set(lv_obj_t *pill, const char *text, int32_t cx, int32_t cy)
         pd->glass.oy = cy - h / 2;
         ui_glass_place(&pd->glass, cx - w / 2, cy - h / 2, w, h, h / 2, &st, 1);
     } else {
+        ui_bg(pill, UI_COL_ACCENT); /* folgt der Einstellung „Akzentfarbe“ */
         ui_glass_hide(&pd->glass);
     }
 }
@@ -398,8 +399,25 @@ void ui_tile_place(ui_tile_t *t, int32_t cx, int32_t cy, int32_t size, float dim
 
 /* ------------------------------------------------------------------ Ladeanzeige */
 
+/* Alle Ladeanzeigen teilen sich einen Stil: So folgt ihre Farbe der Einstellung „Akzentfarbe“, ohne dass
+ * jede Seite sie selbst nachzieht. */
+static lv_style_t s_spin_style;
+static bool s_spin_ready;
+
+void ui_spinner_color(lv_color_t c)
+{
+    if (!s_spin_ready) return; /* noch keine angelegt: Die erste nimmt die geltende Farbe */
+    lv_style_set_arc_color(&s_spin_style, c);
+    lv_obj_report_style_change(&s_spin_style);
+}
+
 lv_obj_t *ui_spinner_create(lv_obj_t *parent, int32_t cx, int32_t cy, int32_t r)
 {
+    if (!s_spin_ready) {
+        lv_style_init(&s_spin_style);
+        lv_style_set_arc_color(&s_spin_style, UI_COL_ACCENT);
+        s_spin_ready = true;
+    }
     lv_obj_t *s = lv_spinner_create(parent);
     lv_spinner_set_anim_params(s, 1200, 100);
     lv_obj_set_size(s, 2 * r, 2 * r);
@@ -407,7 +425,7 @@ lv_obj_t *ui_spinner_create(lv_obj_t *parent, int32_t cx, int32_t cy, int32_t r)
     lv_obj_set_style_arc_width(s, 6, LV_PART_MAIN);
     lv_obj_set_style_arc_opa(s, LV_OPA_TRANSP, LV_PART_MAIN);
     lv_obj_set_style_arc_width(s, 6, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(s, UI_COL_ACCENT, LV_PART_INDICATOR);
+    lv_obj_add_style(s, &s_spin_style, LV_PART_INDICATOR);
     lv_obj_set_clickable(s, false);
     return s;
 }

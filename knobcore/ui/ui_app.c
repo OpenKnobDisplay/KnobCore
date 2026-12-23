@@ -54,6 +54,7 @@ static bool s_dimmed, s_sleeping;
 static int s_sleep_view;  /* 0 auto (nach Zeit), 1 Uhr, 2 aus (per Halten) */
 static float s_level = 0; /* angezeigte Helligkeit 0–1 (blendet beim Start weich ein) */
 static float s_accent[3]; /* gleitende Akzentfarbe */
+static lv_color_t s_accent_set;   /* zuletzt geltende Farbe der Einstellung (UI_COL_ACCENT) */
 static lv_color_t s_accent_shown; /* angezeigte Akzentfarbe (an das Modul gemeldet) */
 static bool (*s_read_battery)(ui_battery_t *out); /* Gerät: AXP2101; NULL = kein Akku */
 static lv_obj_t *s_batt, *s_batt_fill, *s_upd_dot; /* s_upd_dot: Update bereit (oben auf der Wiedergabe) */
@@ -585,6 +586,10 @@ lv_color_t ui_accent_target(void)
 
 static void step_accent(float dt)
 {
+    if (!lv_color_eq(s_accent_set, UI_COL_ACCENT)) {
+        s_accent_set = UI_COL_ACCENT;
+        ui_spinner_color(s_accent_set);
+    }
     lv_color_t target = ui_accent_target();
     float t[3] = {target.red, target.green, target.blue}, k = 1 - expf(-dt * ACCENT_SPEED);
     for (int i = 0; i < 3; i++) {
@@ -690,7 +695,7 @@ bool ui_init(const ui_config_t *cfg)
     if (s_mod->register_settings) s_mod->register_settings(); /* eigener Abschnitt im Einstellungstext */
     ui_settings_load(cfg);
     if (s_mod->init) s_mod->init();
-    s_accent_shown = UI_COL_ACCENT;
+    s_accent_set = s_accent_shown = UI_COL_ACCENT;
     s_accent[0] = UI_COL_ACCENT.red;
     s_accent[1] = UI_COL_ACCENT.green;
     s_accent[2] = UI_COL_ACCENT.blue;
