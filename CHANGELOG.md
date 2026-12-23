@@ -6,6 +6,15 @@ All notable changes to KnobCore are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `sk_netwait.h`: shared rule for the seconds after waking until the network is back. Apps keep showing the last state,
+  collect input and send the latest value once connected; `ui_toast_unsent()` tells when that did not work out.
+
+### Changed
+- Faster reconnect after standby: the knob uses its last IP address at once while the router confirms it, and keeps the
+  derived WPA2 key in RAM (never in flash, wiped when the Wi-Fi changes).
+- Picked up but not used: on battery the knob returns to standby after 10 seconds and turns the radio off right away.
+
 ### Fixed
 - A new accent colour now reaches the arcs shown while editing a setting, the buttons of the classic design and the
   loading circle at once; they kept the old colour until the next restart.

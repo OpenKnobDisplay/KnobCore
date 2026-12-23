@@ -319,6 +319,10 @@ msgstr "No settings"
 msgid "Keine Update-Adresse"
 msgstr "No update address"
 
+#: ui/ui_app.c
+msgid "Keine Verbindung – nicht gesendet"
+msgstr "No connection – not sent"
+
 #: ui/scr_opts.c
 msgid "Klassisch"
 msgstr "Classic"

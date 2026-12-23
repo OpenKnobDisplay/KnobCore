@@ -100,6 +100,11 @@ static void toast_opa_cb(void *obj, int32_t v)
     if (!lv_obj_is_hidden(s_toast_glass.img)) lv_obj_set_style_opa(s_toast_glass.img, (lv_opa_t)v, 0);
 }
 
+void ui_toast_unsent(void)
+{
+    ui_toast(TR("Keine Verbindung – nicht gesendet"));
+}
+
 void ui_toast_y(int32_t y)
 {
     s_toast_y = y ? y : UI_D - 50;
@@ -161,6 +166,11 @@ static uint32_t s_quiet_t; /* zuletzt Bedienung oder Musik */
  * Musik läuft, bleibt er an: Nur so erfährt das Gerät, wann sie endet (Ausschalten nach off_after). Ohne
  * Funk ändert sich room_playing nicht mehr, die Zeit bis zum Ausschalten läuft also einfach weiter. */
 #define UI_RADIO_OFF_MS 30000
+/* Nur angehoben (oder angestoßen) und dann nichts bedient: Der Funk startet dabei schon, damit die Verbindung
+ * beim ersten Drehen möglichst steht. Kommt keine Bedienung, geht es im Akkubetrieb nach dieser Zeit zurück
+ * in den Standby und der Funkchip gleich wieder aus. */
+#define UI_LIFT_ONLY_MS 10000
+static bool s_lift_only; /* seit dem Wecken nur Bewegung, keine Bedienung */
 static void (*s_radio_off)(bool off);
 static bool s_saving_now;   /* update_power_save: gerade wird gespart */
 static uint32_t s_radio_t;  /* zuletzt nicht gespart oder Musik */
@@ -261,8 +271,10 @@ bool ui_wake(void);
 void ui_input_motion(void)
 {
     if (!ui_motion_wanted()) return;
+    const bool lift = s_sleeping || s_lift_only;
     if (s_sleeping) s_sleep_view = 0;
     ui_wake();
+    s_lift_only = lift;
 }
 
 bool ui_wake(void)
@@ -270,6 +282,7 @@ bool ui_wake(void)
     set_calm(false);
     s_last_input = lv_tick_get();
     s_dimmed = false;
+    s_lift_only = false; /* Bedienung; ui_input_motion setzt es danach wieder */
     if (s_sleeping) printf("[ui] Wecken aus Ansicht %d\n", s_sleep_view); /* selten, hilft bei Fehlersuche */
     if (s_sleeping && s_sleep_view == 2) { /* per Halten ausgeschaltet: erst zurück zur Uhr */
         enter_sleep(1, false);
@@ -377,7 +390,7 @@ static bool mod_busy(void)
 static void step_radio(uint32_t now)
 {
     if (!s_saving_now || mod_busy()) s_radio_t = now;
-    bool off = s_saving_now && lv_tick_diff(now, s_radio_t) >= UI_RADIO_OFF_MS;
+    bool off = s_saving_now && lv_tick_diff(now, s_radio_t) >= (s_lift_only ? 0 : UI_RADIO_OFF_MS);
     if (off == s_radio_is_off || !s_radio_off) return;
     s_radio_is_off = off;
     printf("[ui] Funkchip %s\n", off ? "aus (Standby ohne Musik)" : "an");
@@ -429,7 +442,9 @@ static void step_power(uint32_t now, float dt)
     const bool keep = keep_on(now);
     int32_t since = (int32_t)(now - s_last_input);
     uint32_t idle = since > 0 ? (uint32_t)since : 0;
-    if (!s_sleeping && !keep && ui_cfg.sleep_after && idle >= (uint32_t)ui_cfg.sleep_after * 1000) {
+    uint32_t sleep_ms = (uint32_t)ui_cfg.sleep_after * 1000;
+    if (s_lift_only && on_battery() && !mod_busy() && sleep_ms > UI_LIFT_ONLY_MS) sleep_ms = UI_LIFT_ONLY_MS;
+    if (!s_sleeping && !keep && ui_cfg.sleep_after && idle >= sleep_ms) {
         enter_sleep(0, true);
     } else if (!s_dimmed && !s_sleeping && !keep && ui_cfg.dim_after && idle >= (uint32_t)ui_cfg.dim_after * 1000) {
         s_dimmed = true;

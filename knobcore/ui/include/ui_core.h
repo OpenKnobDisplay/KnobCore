@@ -256,6 +256,8 @@ const struct ui_module_s *ui_module(void);
 
 /** Kurzer Hinweis am unteren Rand (wie show_toast im Emulator). y: Mitte, 0 = Standard (D - 50). */
 void ui_toast(const char *text);
+/** Hinweis: Eingaben nach dem Wecken sind mangels Verbindung verfallen (sk_netwait.h). */
+void ui_toast_unsent(void);
 void ui_toast_y(int32_t y);
 
 /** Aktivität: setzt die Zeit bis zum Abdunkeln zurück. Liefert false, wenn die Eingabe nur weckt. */
