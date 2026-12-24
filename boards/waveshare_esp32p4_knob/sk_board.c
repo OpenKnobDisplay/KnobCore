@@ -196,9 +196,16 @@ static esp_err_t video_open(const uint16_t *img)
     const dev_display_lcd_dsi_sub_config_t *d = &s_lcd.cfg->sub_cfg.dsi;
     ESP_RETURN_ON_ERROR(esp_lcd_new_panel_dpi(s_lcd.bus, &d->dpi_config, &s_lcd.dpi), TAG, "Bilddatenstrom");
     if (d->use_dma2d) ESP_RETURN_ON_ERROR(esp_lcd_dpi_panel_enable_dma2d(s_lcd.dpi), TAG, "DMA2D");
-    void *fb = NULL;
-    if (img && esp_lcd_dpi_panel_get_frame_buffer(s_lcd.dpi, 1, &fb) == ESP_OK)
-        memcpy(fb, img, SK_BOARD_LCD_RES * SK_BOARD_LCD_RES * 2);
+    /* Bei gedrehtem Bild ist Puffer 0 die Arbeitsfläche des Adapters: LVGL zeichnet dort ungedreht, gezeigt werden
+     * nur 1 und 2. Der Treiber beginnt aber immer mit Puffer 0; beim Aufwachen stand die Uhr deshalb kurz falsch
+     * herum. Also gleich mit Puffer 1 anfangen (draw_bitmap schaltet auf den übergebenen Puffer um). */
+    const bool rotated = sk_board_rotation() != 0;
+    void *fb = NULL, *fb1 = NULL;
+    esp_err_t err = rotated ? esp_lcd_dpi_panel_get_frame_buffer(s_lcd.dpi, 2, &fb, &fb1)
+                  : img     ? esp_lcd_dpi_panel_get_frame_buffer(s_lcd.dpi, 1, &fb) : ESP_OK;
+    if (err != ESP_OK) fb = NULL;
+    else if (rotated) fb = fb1;
+    if (img && fb) memcpy(fb, img, SK_BOARD_LCD_RES * SK_BOARD_LCD_RES * 2);
     ESP_RETURN_ON_ERROR(esp_lcd_panel_init(s_lcd.dpi), TAG, "Bilddatenstrom starten");
     if (fb) esp_lcd_panel_draw_bitmap(s_lcd.dpi, 0, 0, SK_BOARD_LCD_RES, SK_BOARD_LCD_RES, fb); /* Cache schreiben */
     underrun_apply();

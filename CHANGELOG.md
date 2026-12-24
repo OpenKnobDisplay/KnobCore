@@ -6,6 +6,9 @@ All notable changes to KnobCore are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- With a rotated display the standby clock appeared upside down (or sideways) for a moment when waking up.
+
 ## [0.2.0] – 2026-12-24
 
 ### Added
