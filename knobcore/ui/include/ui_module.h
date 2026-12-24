@@ -56,7 +56,8 @@ typedef struct ui_module_s {
     /* Modul hat seine Verbindung (z. B. Lautsprecher gefunden): danach sucht der Rahmen einmal leise nach
      * einem Update. NULL = nie automatisch suchen. */
     bool (*online)(void);
-    /* Modul ist beschäftigt (z. B. Musik läuft): Funkchip bleibt im Standby an, Ausschalten wartet. */
+    /* Modul ist beschäftigt (z. B. Musik läuft): Im Standby wartet das Ausschalten, solange der Funk an ist.
+     * Im Akkubetrieb geht der Funk trotzdem aus; beim Wecken (wake) den Stand neu abfragen. */
     bool (*busy)(void);
     /* Display soll ohne Bedienung hell bleiben (z. B. Suche läuft, Code zum Ablesen): kein Dimmen, kein
      * Standby, höchstens UI_KEEP_ON_MAX_MS nach der letzten Bedienung. Endet es, zählt das wie eine Bedienung. */

@@ -741,7 +741,7 @@ static ui_opt_t SETTINGS[] = { /* nicht const: Zahl der Sprachen steht erst zur 
     OPT(O_SLEEP, N_("Schlafmodus"), CHOICE(SLEEP_V, SLEEP_L), NULL),
     OPT(O_STANDBY, N_("Im Schlafmodus"), CHOICE(STANDBY_V, STANDBY_L), NULL),
     OPT(O_STANDBY_BRIGHT, N_("Helligkeit Uhr"), OPT_RANGE, 5, 60, 5, NULL, NULL, 0, " %"),
-    /* Akkubetrieb: im Standby ganz aus (Power-Chip), wenn im Raum so lange keine Musik lief; einschalten
+    /* Akkubetrieb: nach dieser Zeit im Standby ganz aus (Power-Chip), auch wenn anderswo Musik läuft; einschalten
      * mit der Gehäusetaste */
     OPT(O_OFF, N_("Ausschalten (Akku)"), CHOICE(OFF_V, OFF_L), NULL),
     OPT(O_LIFT, N_("Anheben weckt"), OPT_BOOL, 0, 1, 1, NULL, NULL, 0, NULL), /* nur mit Lagesensor */

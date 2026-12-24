@@ -157,14 +157,13 @@ static void (*s_power_save)(bool on);
 static bool s_save_on_usb;
 static void update_power_save(void);
 
-/* Akkubetrieb: im Standby ganz ausschalten (Power-Chip), wenn off_after lang im Raum keine Musik lief und
- * niemand bediente. Einen eigenen Tiefschlaf (Funk und Panel aus, Prozessor läuft) gibt es nicht mehr: er
- * zog noch ~130 mA und sparte gegenüber „Display aus“ kaum (Messung 20.12.). */
-static uint32_t s_quiet_t; /* zuletzt Bedienung oder Musik */
+/* Akkubetrieb: im Standby ganz ausschalten (Power-Chip), wenn off_after lang niemand bediente. Läuft Musik,
+ * zählt die Zeit erst, seit der Funk aus ist. */
+static uint32_t s_quiet_t; /* zuletzt Bedienung oder (mit Funk) Musik */
 
-/* Beim Sparen den Funkchip ganz abschalten (~20–50 mA), sobald im Raum so lange keine Musik lief. Solange
- * Musik läuft, bleibt er an: Nur so erfährt das Gerät, wann sie endet (Ausschalten nach off_after). Ohne
- * Funk ändert sich room_playing nicht mehr, die Zeit bis zum Ausschalten läuft also einfach weiter. */
+/* Beim Sparen den Funkchip nach dieser Zeit ganz abschalten (~20–50 mA), auch wenn das Modul beschäftigt ist
+ * (Musik läuft): Er kostet mehr als alles andere im Standby, und erst ohne ihn darf der Prozessor schlafen.
+ * Beim Wecken fragt das Modul seinen Stand neu ab. */
 #define UI_RADIO_OFF_MS 30000
 /* Nur angehoben (oder angestoßen) und dann nichts bedient: Der Funk startet dabei schon, damit die Verbindung
  * beim ersten Drehen möglichst steht. Kommt keine Bedienung, geht es im Akkubetrieb nach dieser Zeit zurück
@@ -173,7 +172,7 @@ static uint32_t s_quiet_t; /* zuletzt Bedienung oder Musik */
 static bool s_lift_only; /* seit dem Wecken nur Bewegung, keine Bedienung */
 static void (*s_radio_off)(bool off);
 static bool s_saving_now;   /* update_power_save: gerade wird gespart */
-static uint32_t s_radio_t;  /* zuletzt nicht gespart oder Musik */
+static uint32_t s_radio_t;  /* zuletzt nicht gespart */
 static bool s_radio_is_off;
 
 /* Menü des Knopfs (ui_input_button): 0 = ausschalten, 1 = neu starten */
@@ -381,7 +380,7 @@ const ui_module_t *ui_module(void)
     return s_mod;
 }
 
-/* Modul beschäftigt (SoKnob: Musik läuft): Funk bleibt an, Ausschalten wartet */
+/* Modul beschäftigt (SoKnob: Musik läuft): Ausschalten wartet, solange der Funk das noch beobachtet */
 static bool mod_busy(void)
 {
     return s_mod->busy && s_mod->busy();
@@ -389,22 +388,24 @@ static bool mod_busy(void)
 
 static void step_radio(uint32_t now)
 {
-    if (!s_saving_now || mod_busy()) s_radio_t = now;
+    if (!s_saving_now) s_radio_t = now;
     bool off = s_saving_now && lv_tick_diff(now, s_radio_t) >= (s_lift_only ? 0 : UI_RADIO_OFF_MS);
     if (off == s_radio_is_off || !s_radio_off) return;
     s_radio_is_off = off;
-    printf("[ui] Funkchip %s\n", off ? "aus (Standby ohne Musik)" : "an");
+    printf("[ui] Funkchip %s\n", off ? "aus (Standby)" : "an");
     s_radio_off(off);
 }
 
 static void step_off(uint32_t now)
 {
     step_radio(now);
-    if (!s_sleeping || mod_busy()) s_quiet_t = now;
+    /* Ohne Funk weiß das Modul nicht, ob es noch beschäftigt ist (die Musik kann längst aus sein): dann zählt
+     * die Zeit. */
+    if (!s_sleeping || (mod_busy() && !s_radio_is_off)) s_quiet_t = now;
     /* Aus zieht fast nichts; Einschalten mit der Gehäusetaste startet neu (Einstellungen bleiben) */
     if (s_sleeping && ui_cfg.off_after && on_battery() && s_power_off &&
         lv_tick_diff(now, s_quiet_t) >= (uint32_t)ui_cfg.off_after * 1000) {
-        printf("[ui] Ausschalten nach %d min ohne Musik (Akku)\n", ui_cfg.off_after / 60);
+        printf("[ui] Ausschalten nach %d min im Standby (Akku)\n", ui_cfg.off_after / 60);
         ui_save_settings_now();
         s_power_off();
         s_quiet_t = now; /* kehrt nur zurück, wenn es nicht klappte: nicht in jedem Takt erneut */
@@ -443,7 +444,7 @@ static void step_power(uint32_t now, float dt)
     int32_t since = (int32_t)(now - s_last_input);
     uint32_t idle = since > 0 ? (uint32_t)since : 0;
     uint32_t sleep_ms = (uint32_t)ui_cfg.sleep_after * 1000;
-    if (s_lift_only && on_battery() && !mod_busy() && sleep_ms > UI_LIFT_ONLY_MS) sleep_ms = UI_LIFT_ONLY_MS;
+    if (s_lift_only && on_battery() && sleep_ms > UI_LIFT_ONLY_MS) sleep_ms = UI_LIFT_ONLY_MS;
     if (!s_sleeping && !keep && ui_cfg.sleep_after && idle >= sleep_ms) {
         enter_sleep(0, true);
     } else if (!s_dimmed && !s_sleeping && !keep && ui_cfg.dim_after && idle >= (uint32_t)ui_cfg.dim_after * 1000) {
@@ -677,6 +678,37 @@ static void tick_cb(lv_timer_t *t)
     ui_frames_tick(t0);
     /* ruhig, sobald das Bild im Standby steht (Helligkeit angekommen, keine Vorschau, kein Hinweis) */
     set_calm(s_sleeping && s_level == brightness_goal(now) && !s_preview);
+}
+
+/* ------------------------------------------------------------------ Prozessorschlaf */
+
+ui_doze_t ui_doze(void)
+{
+    /* s_calm: Helligkeit angekommen, keine Vorschau. Ohne ausgeschalteten Funk nicht schlafen: Der Treiber
+     * des Funkchips verträgt keine Pausen, also erst schlafen, wenn er aus ist. */
+    if (!s_saving_now || !s_radio_is_off || !s_calm || s_home_pending) return UI_DOZE_NO;
+    return wants_clock() ? UI_DOZE_CLOCK : UI_DOZE_DARK;
+}
+
+bool ui_doze_tick(void)
+{
+    uint32_t now = lv_tick_get();
+    step_battery(now); /* USB eingesteckt: beendet das Sparen und damit den Schlaf */
+    step_off(now);
+    return scr_standby_tick(now);
+}
+
+bool ui_doze_draw(lv_draw_buf_t *buf)
+{
+    return scr_standby_draw_to(buf);
+}
+
+void ui_doze_touch(void)
+{
+    for (lv_indev_t *in = lv_indev_get_next(NULL); in; in = lv_indev_get_next(in)) {
+        if (lv_indev_get_type(in) == LV_INDEV_TYPE_POINTER) lv_indev_wait_release(in);
+    }
+    ui_wake();
 }
 
 /* ------------------------------------------------------------------ Schnittstelle */

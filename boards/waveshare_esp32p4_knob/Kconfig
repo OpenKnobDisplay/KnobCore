@@ -149,6 +149,15 @@ menu "KnobCore (Waveshare ESP32-P4 Knob)"
             kommt es zu spät beim Panel an und das Display blitzt auf (Einstellung „Debug“ zeigt das
             rot). 100 MHz am Gerät geprüft (20.12.): kein Unterlauf; 40 MHz reicht dafür nicht.
 
+    config SOKNOB_SLEEP_STANDBY
+        bool "Prozessorschlaf im Standby"
+        default y
+        help
+            Ist im Standby der Funk aus und steht das Bild, schläft der Prozessor (Light-Sleep). Das Display
+            zeigt die Uhr dabei aus seinem eigenen Speicher; einmal je Minute wacht der Prozessor kurz auf.
+            Drehring, Berührung, Gehäusetaste und Anheben wecken. Wie die anderen Sparmaßnahmen nur im
+            Akkubetrieb (bzw. mit SOKNOB_SAVE_ON_USB).
+
     config SOKNOB_SAVE_ON_USB
         bool "Sparmaßnahmen auch am USB (Entwicklung, Messen)"
         default n

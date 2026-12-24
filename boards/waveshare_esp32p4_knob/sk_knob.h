@@ -17,6 +17,9 @@
 /** Drehring einrichten und den Auswerte-Task starten. Danach erst Rasten an die UI. */
 esp_err_t sk_knob_start(void);
 
+/** Raste, die den Prozessor geweckt hat (sk_sleep.c); ihre Flanke hat kein Interrupt gesehen. */
+void sk_knob_woke(int step);
+
 /** Vibrationsmotor einrichten (einmal, vor dem ersten sk_haptic_pulse). */
 esp_err_t sk_haptic_init(void);
 

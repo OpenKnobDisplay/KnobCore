@@ -10,3 +10,7 @@
 
 /** Sensor einstellen und Abfrage-Task starten (nach dem I2C-Bus und ui_init). false = kein Sensor. */
 bool sk_imu_start(void);
+
+/** Bewegung hat den Prozessor geweckt (sk_sleep.c): Lage prüfen und bei Anheben die Oberfläche wecken. Kehrt
+ *  zurück, wenn das entschieden ist (bis ~1 s). */
+void sk_imu_check(void);

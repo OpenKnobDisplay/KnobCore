@@ -644,6 +644,11 @@ static void drv_radio(bool on)
     xSemaphoreGive(s_radio_lock);
 }
 
+bool sk_wifi_radio_off(void)
+{
+    return s_radio_off;
+}
+
 static const sk_net_driver_t DRIVER = {
     .load = drv_load,
     .save = drv_save,

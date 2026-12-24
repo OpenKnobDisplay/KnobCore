@@ -93,13 +93,25 @@ static TickType_t settle(int *steps)
     return t > 0 ? t : 1;
 }
 
+static volatile int s_woke;
+
+void sk_knob_woke(int step)
+{
+    s_woke = step;
+    if (s_task) xTaskNotifyGive(s_task);
+}
+
 static void knob_task(void *arg)
 {
     (void)arg;
     TickType_t wait = portMAX_DELAY;
     for (;;) {
         ulTaskNotifyTake(pdTRUE, wait);
-        int steps = 0;
+        int steps = s_woke;
+        if (steps) { /* aus dem Schlaf: schon gezählt, der Taster darf noch gedrückt sein */
+            s_woke = 0;
+            for (int i = 0; i < 2; i++) s_pins[i].down = gpio_get_level(s_pins[i].gpio) == 0;
+        }
         wait = settle(&steps);
         if (steps && sk_board_lock(-1)) {
             ui_input_detent(steps);

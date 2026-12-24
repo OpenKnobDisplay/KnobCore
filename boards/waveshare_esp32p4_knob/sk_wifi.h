@@ -37,6 +37,9 @@ bool sk_wifi_wait_connected(uint32_t timeout_ms);
 /** Standby: Funk-Sparmodus an (true) bzw. aus (Kconfig SOKNOB_WIFI_PS_STANDBY). */
 void sk_wifi_power_save(bool on);
 
+/** Funkchip ganz abgeschaltet (Standby)? Erst dann darf der Prozessor schlafen. */
+bool sk_wifi_radio_off(void);
+
 /** WLAN vergessen (wie „vergessen“ in der Einrichtung): Zugangsdaten löschen und auch die aus menuconfig
  *  nicht mehr nehmen. Beim nächsten Start kommt die Einrichtung. */
 void sk_wifi_erase_creds(void);

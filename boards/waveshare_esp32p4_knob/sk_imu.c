@@ -109,10 +109,21 @@ static void IRAM_ATTR on_int(void *arg)
     portYIELD_FROM_ISR(woke);
 }
 
+static volatile bool s_checking;
+
+void sk_imu_check(void)
+{
+    if (!s_task) return;
+    s_checking = true;
+    xTaskNotifyGive(s_task);
+    for (int i = 0; i < 150 && s_checking; i++) vTaskDelay(pdMS_TO_TICKS(10));
+}
+
 static void task(void *arg)
 {
     (void)arg;
     for (;;) {
+        s_checking = false;
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
         uint8_t st = 0;
         if (rd(0x2F, &st) != ESP_OK || !(st & 0x20)) continue; /* STATUS1: wirklich Any-Motion? */

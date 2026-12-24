@@ -275,13 +275,19 @@ void scr_standby_show(int view, bool fade)
     draw();
 }
 
-void scr_standby_tick(uint32_t now)
+bool scr_standby_tick(uint32_t now)
 {
     (void)now;
-    if (s_view != STANDBY_ANALOG && s_view != STANDBY_DIGITAL) return;
+    if (s_view != STANDBY_ANALOG && s_view != STANDBY_DIGITAL) return false;
     time_t t = time(NULL);
     struct tm tm;
     localtime_r(&t, &tm);
-    if (tm.tm_hour * 60 + tm.tm_min != s_last_minute || ui_on_battery() != s_eco)
-        draw(); /* einmal pro Minute und beim Wechsel zwischen USB und Akku */
+    if (tm.tm_hour * 60 + tm.tm_min == s_last_minute && ui_on_battery() == s_eco) return false;
+    draw(); /* einmal pro Minute und beim Wechsel zwischen USB und Akku */
+    return true;
+}
+
+bool scr_standby_draw_to(lv_draw_buf_t *buf)
+{
+    return lv_snapshot_take_to_draw_buf(s_root, LV_COLOR_FORMAT_RGB565, buf) == LV_RESULT_OK;
 }

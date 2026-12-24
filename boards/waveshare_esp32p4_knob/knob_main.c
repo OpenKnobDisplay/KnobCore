@@ -23,6 +23,7 @@
 #include "lvgl.h"
 #include "knob_main.h"
 #include "sk_settings.h"
+#include "sk_sleep.h"
 #include "sk_board.h"
 #include "sk_irqwatch.h"
 #include "sk_knob.h"
@@ -413,6 +414,7 @@ static void power_save(bool on)
 {
     sk_wifi_power_save(on);
     sk_pm_set_saving(on); /* Takt sinkt erst, wenn auch das Panel schläft */
+    sk_sleep_allow(on);   /* schläft erst, wenn auch der Funk aus ist und das Bild steht */
 }
 
 void knob_start(const knob_app_t *app)
@@ -479,6 +481,7 @@ void knob_start(const knob_app_t *app)
         ui_motion_available(true);
         sk_board_unlock();
     }
+    sk_sleep_start(); /* Prozessorschlaf im Standby */
     sk_profile_start(); /* nur mit CONFIG_LV_USE_PROFILER_BUILTIN, sonst leer */
 
     /* WLAN: gespeichertes Netz verbinden oder Einrichtung übers Handy anbieten (Hotspot + Seite).

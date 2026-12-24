@@ -14,6 +14,7 @@
 
 #include "driver/i2c_master.h"
 #include "esp_err.h"
+#include "esp_lcd_types.h"
 #include "lvgl.h"
 
 #define SK_BOARD_LCD_RES 466
@@ -46,6 +47,21 @@ void sk_board_set_rotation_and_restart(int degrees);
 /** Fehlerregister der DSI-Strecke lesen und Auffälliges loggen (Suche nach dem türkisen Aufblitzen).
  *  Einmal pro Sekunde aufrufen; die Register werden dabei zurückgesetzt. */
 void sk_board_check_display(void);
+
+/** Prozessorschlaf (sk_sleep.c): Bilder sind SK_BOARD_LCD_RES² Punkte RGB565, schon so gedreht, wie das Panel
+ *  sie zeigt.
+ *  link_down: LVGL anhalten, Bilddatenstrom und Verbindung abbauen. false = nichts geändert.
+ *  hold_image: Bild in den Speicher des Displays schreiben, danach Verbindung wieder aus; das Display zeigt es
+ *  allein weiter. old = bisheriges Bild (nur Unterschiede senden) oder NULL (alles).
+ *  link_up: Verbindung neu, Bilddatenstrom mit img beginnen (NULL = schwarz), LVGL läuft weiter.
+ *  panel_asleep: Das Panel ist dunkel und schläft (Display aus). */
+bool sk_board_link_down(void);
+bool sk_board_hold_image(const uint16_t *img, const uint16_t *old);
+bool sk_board_link_up(const uint16_t *img);
+bool sk_board_panel_asleep(void);
+
+/** Startbefehle des Panels (sk_panel_init.c): dunkel einschalten. */
+esp_err_t sk_panel_init(esp_lcd_panel_io_handle_t io);
 
 /** Gemeinsamer I2C-Bus der Platine (Touch, AXP2101, Codecs, Lagesensor), wie ihn der Board-Manager unter
  *  „i2c_master“ eingerichtet hat. NULL, solange er nicht läuft (Touch startet ihn). */
