@@ -240,7 +240,9 @@ bool sk_board_link_down(void)
     return true;
 }
 
-/* Ausschnitt in den Speicher des Displays (Command Mode 0x2C/0x3C, RGB565 mit dem oberen Byte zuerst) */
+/* Ausschnitt in den Speicher des Displays (Command Mode 0x2C/0x3C). Farben gepackt wie im Bilddatenstrom von DSI:
+ * unteres Byte zuerst, Rot in den unteren 5 Bit, Blau in den oberen (umgekehrt zu LVGL). x0 und w müssen gerade
+ * sein: Das Display nimmt Spalten nur paarweise an. */
 static void ram_window(const uint16_t *img, int x0, int y0, int w, int h)
 {
     static uint8_t buf[240]; /* größere Stücke nimmt der Befehlsweg nicht an; nur unter s_link benutzt */
@@ -253,8 +255,9 @@ static void ram_window(const uint16_t *img, int x0, int y0, int w, int h)
     for (int y = y0; y <= ye; y++) {
         const uint16_t *p = img + y * SK_BOARD_LCD_RES + x0;
         for (int x = 0; x < w; x++) {
-            buf[n++] = p[x] >> 8;
-            buf[n++] = p[x] & 0xFF;
+            const uint16_t v = (uint16_t)(p[x] >> 11 | (p[x] & 0x07E0) | p[x] << 11);
+            buf[n++] = v & 0xFF;
+            buf[n++] = v >> 8;
             if (n < sizeof buf) continue;
             esp_lcd_panel_io_tx_param(s_lcd.io, c, buf, n);
             c = 0x3C;
@@ -283,7 +286,10 @@ bool sk_board_hold_image(const uint16_t *img, const uint16_t *old)
             if (l < a) a = l;
             if (r > b) b = r;
         }
-        if (b >= a) ram_window(img, a, y0, b - a + 1, h);
+        if (b < a) continue;
+        a &= ~1; /* gerade Spalte bis ungerade Spalte */
+        b |= 1;
+        ram_window(img, a, y0, b - a + 1, h);
     }
     vTaskDelay(pdMS_TO_TICKS(3)); /* letztes Stück hinausgehen lassen */
     link_close(true);
