@@ -444,7 +444,8 @@ void scr_actions_tick(uint32_t now);
 
 /** Standby (standby.py): Uhr analog/digital oder Display aus, mit Pixelversatz. */
 void scr_standby_create(lv_obj_t *parent);
-void scr_standby_show(int view, bool fade); /* view: ui_standby_t; -1 = ausblenden */
+void scr_standby_show(int view); /* view: ui_standby_t; -1 = ausblenden */
+bool scr_standby_shown(void);
 bool scr_standby_tick(uint32_t now); /* true = neu gezeichnet */
 /** Uhr in einen Bildpuffer zeichnen (Prozessorschlaf). */
 bool scr_standby_draw_to(lv_draw_buf_t *buf);

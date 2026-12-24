@@ -19,6 +19,8 @@ All notable changes to KnobCore are listed here. The format follows
 - Faster reconnect after standby: the knob uses its last IP address at once while the router confirms it, and keeps the
   derived WPA2 key in RAM (never in flash, wiped when the Wi-Fi changes).
 - On battery the radio now also turns off in standby while music is playing. The automatic power-off then counts too.
+- Calmer waking from the standby clock: the clock dims, the app appears in the dark and then fades in, all through the
+  panel brightness. Before, the clock became bright first and then jumped to the app.
 - Picked up but not used: on battery the knob returns to standby after 10 seconds and turns the radio off right away.
 
 ### Fixed

@@ -28,6 +28,9 @@
 #define TICK_IDLE_MS 33
 #define TOAST_MS     2200
 #define DIM_LEVEL    0.25f
+#define WAKE_OUT_MS  110  /* Wecken: Uhr abdunkeln … */
+#define WAKE_DRAW_MS 300  /* … höchstens so lange auf das erste Bild der App warten … */
+#define WAKE_IN_MS   260  /* … und die App aufblenden */
 #define FADE_OUT_MS  350  /* Standby: erst die Wiedergabe ausblenden, dann die Uhr */
 #define ACCENT_SPEED 5.0f /* Akzentfarbe gleitet zur Farbe des Covers (1/s) */
 /* Akkuanzeige oben in der Mitte über dem Raumnamen (dort ist der Kreis noch ~120 px breit) */
@@ -51,6 +54,11 @@ static ui_glass_t s_toast_glass; /* Glas: Hinweis als Glaspille */
 static uint32_t s_last_tick, s_last_input, s_last_detent, s_sleep_t0;
 static int32_t s_toast_y;
 static bool s_dimmed, s_sleeping;
+/* Wecken: Uhr abdunkeln, im Dunkeln zur App wechseln, aufblenden (step_wake) */
+static enum { WAKE_NO, WAKE_OUT, WAKE_DRAW, WAKE_IN } s_wake;
+static uint32_t s_wake_t; /* Beginn des Abschnitts, 0 = beim nächsten Takt */
+static float s_wake_from; /* Helligkeit beim Wecken */
+static uint32_t s_refr_n, s_wake_refr; /* fertige Bilder; Stand beim Wechsel zur App */
 static int s_sleep_view;  /* 0 auto (nach Zeit), 1 Uhr, 2 aus (per Halten) */
 static float s_level = 0; /* angezeigte Helligkeit 0–1 (blendet beim Start weich ein) */
 static float s_accent[3]; /* gleitende Akzentfarbe */
@@ -223,9 +231,10 @@ static void enter_sleep(int view, bool fade)
         /* Nicht sofort: sonst blitzt die Wiedergabe auf, während das Bild noch ausblendet (step_power) */
         s_home_pending = true;
     }
+    s_wake = WAKE_NO;
     s_sleep_view = view;
     s_sleep_t0 = lv_tick_get() - (fade ? 0 : FADE_OUT_MS);
-    if (fade) scr_standby_show(-1, false);
+    if (fade) scr_standby_show(-1);
 }
 
 /* Sehr langes Halten: Betrieb → Uhr, Uhr → Display aus (hold_standby im Emulator) */
@@ -292,7 +301,11 @@ bool ui_wake(void)
         update_power_save();
         s_sleep_view = 0;
         s_batt_until = (lv_tick_get() + BATT_SHOW_MS) | 1; /* Akkusymbol kurz zeigen */
-        scr_standby_show(-1, true); /* Uhr blendet über die App aus */
+        if (scr_standby_shown()) { /* sonst blendete die App gerade erst aus: einfach wieder heller */
+            s_wake = WAKE_OUT;
+            s_wake_t = 0;
+            s_wake_from = s_level;
+        }
         if (s_mod->wake) s_mod->wake();
         return false;
     }
@@ -308,12 +321,12 @@ static void step_preview(void)
     bool on = !s_sleeping && *ui_standby_cfg() != STANDBY_OFF && ui_opt_clock_preview(line, sizeof line);
     static int shown_view = -1;
     if (on) {
-        if (!s_preview || shown_view != *ui_standby_cfg()) scr_standby_show(*ui_standby_cfg(), false);
+        if (!s_preview || shown_view != *ui_standby_cfg()) scr_standby_show(*ui_standby_cfg());
         shown_view = *ui_standby_cfg();
         scr_standby_preview(line);
     } else if (s_preview) {
         scr_standby_preview(NULL);
-        scr_standby_show(-1, false);
+        scr_standby_show(-1);
         shown_view = -1;
     }
     s_preview = on;
@@ -433,6 +446,41 @@ static bool keep_on(uint32_t now)
     return on;
 }
 
+/* Übergang von der Uhr zur App allein über die Helligkeit: Das kostet keine Rechenzeit. Die Uhr über die App
+ * hinweg auszublenden hieß, jedes Bild voll zu mischen; gleich nach dem Prozessorschlaf blieben davon nur ein,
+ * zwei Bilder übrig, und die Uhr wurde erst hell und sprang dann um. Gibt die Helligkeit zurück. */
+static float step_wake(uint32_t now, float goal)
+{
+    /* nicht ganz 0: dabei legte sich das Panel schlafen; so wacht es aus „Display aus“ auch schon jetzt auf */
+    const float dark = 1.0f / 255;
+    if (!s_wake_t) s_wake_t = now | 1;
+    const int32_t dt = (int32_t)(now - s_wake_t);
+    const float t = dt > 0 ? (float)dt : 0;
+    if (s_wake == WAKE_OUT) {
+        const float l = s_wake_from * (1 - t / WAKE_OUT_MS);
+        if (l > dark) return l;
+        scr_standby_show(-1);
+        s_wake = WAKE_DRAW;
+        s_wake_t = now | 1;
+        s_wake_refr = s_refr_n;
+        return dark;
+    }
+    if (s_wake == WAKE_DRAW) {
+        /* Erst aufblenden, wenn die App gezeichnet ist. Nicht warten, bis nichts mehr aussteht: Läuft ein langer
+         * Titel durch, steht immer ein Bild aus, und das Display bliebe schwarz. */
+        if (s_refr_n == s_wake_refr && t < WAKE_DRAW_MS) return dark;
+        s_wake = WAKE_IN;
+        s_wake_t = now | 1;
+        return dark;
+    }
+    if (t >= WAKE_IN_MS) {
+        s_wake = WAKE_NO;
+        return goal;
+    }
+    const float x = t / WAKE_IN_MS;
+    return dark + (goal - dark) * x * x * (3 - 2 * x);
+}
+
 static void step_power(uint32_t now, float dt)
 {
     /* now stammt vom Taktbeginn; eine Eingabe im selben Takt setzt s_last_input danach. lv_tick_diff
@@ -463,9 +511,9 @@ static void step_power(uint32_t now, float dt)
     }
     /* Uhr erscheint, sobald das Bild ausgeblendet ist; per Halten aufgerufen auch bei „Display aus“ */
     if (s_sleeping && wants_clock() && lv_tick_diff(now, s_sleep_t0) >= FADE_OUT_MS) {
-        scr_standby_show(*ui_standby_cfg() == STANDBY_OFF ? STANDBY_DIGITAL : *ui_standby_cfg(), false);
+        scr_standby_show(*ui_standby_cfg() == STANDBY_OFF ? STANDBY_DIGITAL : *ui_standby_cfg());
     } else if (s_sleeping && !wants_clock() && s_level < 0.01f) {
-        scr_standby_show(STANDBY_OFF, false);
+        scr_standby_show(STANDBY_OFF);
     }
     step_off(now);
     step_preview();
@@ -473,7 +521,8 @@ static void step_power(uint32_t now, float dt)
     /* Helligkeit gleitet (Start, Aufwecken, Dimmen, Schlafen) statt zu springen. Auf dem Gerät
      * regelt das die Panel-Helligkeit; im Simulator eine schwarze Fläche über allem. */
     float goal = brightness_goal(now);
-    if (fabsf(goal - s_level) > 0.004f) s_level += (goal - s_level) * (1 - expf(-dt * 10));
+    if (s_wake != WAKE_NO) s_level = step_wake(now, goal);
+    else if (fabsf(goal - s_level) > 0.004f) s_level += (goal - s_level) * (1 - expf(-dt * 10));
     else s_level = goal;
     if (s_set_brightness) { /* Gerät: Panel regeln, nur bei geänderter Stufe senden */
         int step = (int)(s_level * 255 + 0.5f);
@@ -573,7 +622,7 @@ static void step_battery(uint32_t now)
     float goal = want ? 1.0f : 0.0f;
     if (s_batt_opa < goal) s_batt_opa = fminf(goal, s_batt_opa + dt * BATT_FADE);
     else if (s_batt_opa > goal) s_batt_opa = fmaxf(goal, s_batt_opa - dt * BATT_FADE);
-    if (s_sleeping) s_batt_opa = 0;
+    if (s_sleeping || s_wake == WAKE_OUT) s_batt_opa = 0; /* erst mit der App, nicht über der Uhr */
     bool show = s_batt_opa > 0.01f;
     if (lv_obj_is_hidden(s_batt) == show) lv_obj_set_hidden(s_batt, !show);
     if (show) ui_opa(s_batt, s_batt_opa);
@@ -618,6 +667,12 @@ static void step_accent(float dt)
         s_accent_shown = c;
         if (s_mod->accent_changed) s_mod->accent_changed(c);
     }
+}
+
+static void refr_ready_cb(lv_event_t *e)
+{
+    (void)e;
+    s_refr_n++;
 }
 
 /* Steht noch ein Bild aus (ungültige Bereiche, die LVGL noch nicht gezeichnet hat)? */
@@ -781,6 +836,7 @@ bool ui_init(const ui_config_t *cfg)
     battery_create();
     lv_obj_move_to_index(s_batt, 0); /* unter der Abdunkelung (Simulator) */
 
+    lv_display_add_event_cb(lv_display_get_default(), refr_ready_cb, LV_EVENT_REFR_READY, NULL);
     s_tick_timer = lv_timer_create(tick_cb, TICK_MS, NULL);
     ui_debug_init(cfg); /* zuletzt: Anzeige liegt über allem */
     return fonts_ok;

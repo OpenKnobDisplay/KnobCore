@@ -7,7 +7,7 @@
  * Auf dem AMOLED leuchten nur die Pixel der Uhr; der Rest ist echtes Schwarz und braucht keinen
  * Strom. Neu gezeichnet wird nur einmal pro Minute (kein Sekundenzeiger). Damit nichts einbrennt,
  * wandert die Uhr dabei langsam: höchstens 1 Pixel je Minute auf Kreisen um die Mitte (bis SHIFT_MAX),
- * so dass man kein Springen sieht. Beim Wecken blendet sie über die App aus (FADE_MS).
+ * so dass man kein Springen sieht. Beim Wecken wird sie abgedunkelt, dann erscheint die App (step_wake in ui_app.c).
  *
  * Im Akkubetrieb zeigen beide Uhren eine sparsame Fassung (apply_eco): Ein AMOLED braucht Strom je leuchtendem
  * Teilpixel, Blau am meisten, und Blau trägt zur Helligkeit fürs Auge am wenigsten bei. Deshalb warmes statt
@@ -22,7 +22,6 @@
 #include <time.h>
 
 #define SHIFT_MAX 6
-#define FADE_MS 320 /* Wecken: Uhr blendet aus, die App erscheint darunter */
 
 static const char *const WEEKDAYS[] = {N_("So."), N_("Mo."), N_("Di."), N_("Mi."), N_("Do."), N_("Fr."), N_("Sa.")};
 static const char *const MONTHS[] = {N_("Jan."), N_("Feb."), N_("März"), N_("Apr."), N_("Mai"), N_("Juni"),
@@ -53,15 +52,6 @@ static void pixel_shift(int minute_index, int32_t *dx, int32_t *dy)
     float a = (float)k / 60 * 2 * (float)M_PI;
     *dx = (int32_t)lroundf(R[h] * cosf(a));
     *dy = (int32_t)lroundf(R[h] * sinf(a));
-}
-
-static void fade_cb(void *obj, int32_t v) { lv_obj_set_style_opa(obj, (lv_opa_t)v, 0); }
-
-static void fade_done(lv_anim_t *a)
-{
-    (void)a;
-    lv_obj_set_hidden(s_root, true);
-    lv_obj_set_style_opa(s_root, LV_OPA_COVER, 0);
 }
 
 static lv_obj_t *hand(lv_obj_t *parent, lv_point_precise_t *pts, int32_t width)
@@ -245,24 +235,13 @@ static void draw(void)
     lv_label_set_text(s_date, valid ? buf : "");
 }
 
-void scr_standby_show(int view, bool fade)
+bool scr_standby_shown(void)
 {
-    if (view < 0 && fade && !lv_obj_is_hidden(s_root)) { /* Wecken: weich ausblenden */
-        s_view = view;
-        if (lv_anim_get(s_root, fade_cb)) return;
-        lv_anim_t a;
-        lv_anim_init(&a);
-        lv_anim_set_var(&a, s_root);
-        lv_anim_set_exec_cb(&a, fade_cb);
-        lv_anim_set_values(&a, LV_OPA_COVER, LV_OPA_TRANSP);
-        lv_anim_set_duration(&a, FADE_MS);
-        lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
-        lv_anim_set_completed_cb(&a, fade_done);
-        lv_anim_start(&a);
-        return;
-    }
-    lv_anim_delete(s_root, fade_cb);
-    lv_obj_set_style_opa(s_root, LV_OPA_COVER, 0);
+    return !lv_obj_is_hidden(s_root);
+}
+
+void scr_standby_show(int view)
+{
     s_view = view;
     if (view < 0 || view == STANDBY_OFF) {
         lv_obj_set_hidden(s_face, true);
