@@ -6,6 +6,8 @@ All notable changes to KnobCore are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] – 2026-12-24
+
 ### Added
 - `sk_netwait.h`: shared rule for the seconds after waking until the network is back. Apps keep showing the last state,
   collect input and send the latest value once connected; `ui_toast_unsent()` tells when that did not work out.

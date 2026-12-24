@@ -31,9 +31,9 @@ dependencies:
   espressif/esp-extconn:
     git: https://github.com/OpenKnobDisplay/KnobCore.git
     path: components/esp-extconn
-    version: v0.1.0
+    version: v0.2.0
   # Der Kern (Oberfläche, Einstellungen, WLAN-Einrichtung, Sprachen)
   timo-g/knobcore:
     git: https://github.com/OpenKnobDisplay/KnobCore.git
     path: knobcore
-    version: v0.1.0
+    version: v0.2.0

@@ -41,7 +41,7 @@ dependencies:
   timo-g/waveshare_esp32p4_knob:
     git: https://github.com/OpenKnobDisplay/KnobCore.git
     path: boards/waveshare_esp32p4_knob
-    version: v0.1.0      # fester Stand, siehe „Versionen“
+    version: v0.2.0      # fester Stand, siehe „Versionen“
 ```
 
 `idf.py` lädt das beim Bauen nach `managed_components/` und hält den genauen Stand in `dependencies.lock`
@@ -58,7 +58,7 @@ nimmt dann (bei SoKnob eingebaut) die lokalen Komponenten statt der von GitHub.
 
 ## Versionen
 
-Jeder Stand für die Apps bekommt einen Tag (`v0.1.0`), die Änderungen stehen im [CHANGELOG](CHANGELOG.md).
+Jeder Stand für die Apps bekommt einen Tag (`v0.2.0`), die Änderungen stehen im [CHANGELOG](CHANGELOG.md).
 Auf `main` wird weiterentwickelt; Apps wechseln erst, wenn sie ihre Version hochsetzen.
 
 - Mittlere Zahl (0.1 → 0.2): Eine Schnittstelle hat sich geändert, Apps müssen angepasst werden.
