@@ -14,11 +14,13 @@
 #include "ui_script.h"
 #include "ui_battery.h"
 #include "ui_start.h"
+#include "sk_night.h"
 
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <time.h>
 
 #define TICK_MS      16
 /* Der UI-Takt baut die Screens aus dem Zustand neu auf und kostet am Gerät 1–9 ms. Steht noch ein Bild
@@ -172,7 +174,7 @@ static uint32_t s_quiet_t; /* zuletzt Bedienung oder (mit Funk) Musik */
 /* Beim Sparen den Funkchip nach dieser Zeit ganz abschalten (~20–50 mA), auch wenn das Modul beschäftigt ist
  * (Musik läuft): Er kostet mehr als alles andere im Standby, und erst ohne ihn darf der Prozessor schlafen.
  * Beim Wecken fragt das Modul seinen Stand neu ab. */
-#define UI_RADIO_OFF_MS 30000
+#define UI_RADIO_OFF_MS 5000 /* kurz: Beim Wecken steht die Verbindung nach ~0,5 s wieder */
 /* Nur angehoben (oder angestoßen) und dann nichts bedient: Der Funk startet dabei schon, damit die Verbindung
  * beim ersten Drehen möglichst steht. Kommt keine Bedienung, geht es im Akkubetrieb nach dieser Zeit zurück
  * in den Standby und der Funkchip gleich wieder aus. */
@@ -215,9 +217,19 @@ bool ui_sleeping(void)
     return s_sleeping;
 }
 
+/* „Nachts dunkel“: nur mit gestellter Uhr */
+static bool night_now(void)
+{
+    time_t t = time(NULL);
+    struct tm tm;
+    localtime_r(&t, &tm);
+    return tm.tm_year >= 120 && sk_night(ui_cfg.night_dark, tm.tm_hour);
+}
+
 static bool wants_clock(void)
 {
-    return s_sleep_view == 1 || (s_sleep_view == 0 && *ui_standby_cfg() != STANDBY_OFF);
+    if (s_sleep_view) return s_sleep_view == 1; /* per Halten gewählt */
+    return *ui_standby_cfg() != STANDBY_OFF && !(ui_on_battery() && night_now());
 }
 
 static bool s_home_pending; /* Standby: zur Wiedergabe wechseln, sobald das Bild ausgeblendet ist */
@@ -378,6 +390,11 @@ int *ui_brightness_cfg(void)
     return s_on_battery ? &ui_cfg.brightness_battery : &ui_cfg.brightness;
 }
 
+int *ui_sleep_cfg(void)
+{
+    return s_on_battery ? &ui_cfg.sleep_battery : &ui_cfg.sleep_after;
+}
+
 int *ui_standby_cfg(void)
 {
     return s_on_battery ? &ui_cfg.standby_battery : &ui_cfg.standby;
@@ -491,11 +508,12 @@ static void step_power(uint32_t now, float dt)
     const bool keep = keep_on(now);
     int32_t since = (int32_t)(now - s_last_input);
     uint32_t idle = since > 0 ? (uint32_t)since : 0;
-    uint32_t sleep_ms = (uint32_t)ui_cfg.sleep_after * 1000;
+    uint32_t sleep_ms = (uint32_t)*ui_sleep_cfg() * 1000, dim_ms = (uint32_t)ui_cfg.dim_after * 1000;
     if (s_lift_only && on_battery() && sleep_ms > UI_LIFT_ONLY_MS) sleep_ms = UI_LIFT_ONLY_MS;
-    if (!s_sleeping && !keep && ui_cfg.sleep_after && idle >= sleep_ms) {
+    if (sleep_ms && dim_ms >= sleep_ms) dim_ms = sleep_ms / 2; /* kündigt den Standby an */
+    if (!s_sleeping && !keep && sleep_ms && idle >= sleep_ms) {
         enter_sleep(0, true);
-    } else if (!s_dimmed && !s_sleeping && !keep && ui_cfg.dim_after && idle >= (uint32_t)ui_cfg.dim_after * 1000) {
+    } else if (!s_dimmed && !s_sleeping && !keep && dim_ms && idle >= dim_ms) {
         s_dimmed = true;
     }
     /* Ohne Bedienung zur Startansicht des Moduls (es prüft selbst, ob es passt). Nicht, solange das

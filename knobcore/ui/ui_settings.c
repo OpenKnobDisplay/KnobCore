@@ -32,9 +32,11 @@ ui_settings_t ui_cfg = {
     .rotation_mode = 1,
     .dim_after = 30,
     .sleep_after = 300,
-    .off_after = 900, /* Akku: nach 15 min Ruhe ganz aus */
+    .sleep_battery = 30, /* Akku: wach kostet am meisten, und das Wecken geht schnell */
+    .off_after = 12 * 3600, /* Akku: im Schlaf zieht das Gerät wenig; nur wenn es lange liegen bleibt, ganz aus */
     .standby = STANDBY_DIGITAL,
     .standby_battery = STANDBY_OFF, /* Akku: die Uhr kostet Strom, Display aus hält länger */
+    .night_dark = 2306,
     .standby_brightness = 35,
     .transition = 0,
     .glass_level = 1,
@@ -98,9 +100,11 @@ static const ui_settings_int_t FIELDS[] = {
     {"rotation_mode", &ui_cfg.rotation_mode},
     {"dim_after", &ui_cfg.dim_after},
     {"sleep_after", &ui_cfg.sleep_after},
+    {"sleep_battery", &ui_cfg.sleep_battery},
     {"off_after", &ui_cfg.off_after},
     {"standby", &ui_cfg.standby},
     {"standby_battery", &ui_cfg.standby_battery},
+    {"night_dark", &ui_cfg.night_dark},
     {"standby_brightness", &ui_cfg.standby_brightness},
     {"transition", &ui_cfg.transition},
     {"design", &ui_cfg.design},
@@ -225,6 +229,8 @@ void ui_settings_load(const ui_config_t *cfg)
         parse_line(line);
     }
     free(text);
+    /* Bis KnobCore 0.1.0 gab es 5 bis 30 min (Vorgabe 15 min): Ohne Prozessorschlaf war der Akku sonst bald leer */
+    if (ui_cfg.off_after > 0 && ui_cfg.off_after < 3600) ui_cfg.off_after = 12 * 3600;
 }
 
 void ui_settings_set_language(int lang)

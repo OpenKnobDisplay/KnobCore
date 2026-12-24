@@ -9,6 +9,7 @@
 #include "lvgl_private.h" /* Lauftext: aktueller Versatz des Labels */
 
 #include <ctype.h>
+#include <math.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -428,4 +429,81 @@ lv_obj_t *ui_spinner_create(lv_obj_t *parent, int32_t cx, int32_t cy, int32_t r)
     lv_obj_add_style(s, &s_spin_style, LV_PART_INDICATOR);
     lv_obj_set_clickable(s, false);
     return s;
+}
+
+/* ------------------------------------------------------------------ Text auf einem Bogen */
+
+typedef struct {
+    int32_t radius;
+    char text[96];
+} arc_text_t;
+
+static void arc_text_draw_cb(lv_event_t *e)
+{
+    lv_obj_t *o = lv_event_get_current_target(e);
+    const arc_text_t *a = lv_event_get_user_data(e);
+    const lv_font_t *font = lv_obj_get_style_text_font(o, 0);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    lv_area_t box;
+    lv_obj_get_coords(o, &box);
+    const float cx = (float)(box.x1 + box.x2 + 1) / 2, cy = (float)(box.y1 + box.y2 + 1) / 2, r = (float)a->radius;
+    lv_draw_letter_dsc_t d;
+    lv_draw_letter_dsc_init(&d);
+    d.font = font;
+    d.color = lv_obj_get_style_text_color(o, 0);
+    d.opa = LV_OPA_MIX2(layer->opa, lv_obj_get_style_text_opa(o, 0));
+    float w = 0;
+    /* erst messen, dann zeichnen: mittig um den höchsten Punkt */
+    for (int pass = 0; pass < 2; pass++) {
+        float pos = -w / 2;
+        uint32_t i = 0;
+        while (a->text[i]) {
+            uint32_t c = 0, next = 0;
+            lv_text_encoded_letter_next_2(a->text, &c, &next, &i);
+            const float cw = (float)lv_font_get_glyph_width(font, c, next);
+            if (pass) {
+                const float ang = (pos + cw / 2) / r; /* 0 = oben, im Uhrzeigersinn */
+                const lv_point_t p = {(int32_t)lroundf(cx + sinf(ang) * r), (int32_t)lroundf(cy - cosf(ang) * r)};
+                d.unicode = c;
+                d.rotation = (int32_t)lroundf(ang * 1800 / (float)M_PI);
+                lv_draw_letter(layer, &d, &p);
+            }
+            pos += cw;
+        }
+        if (!pass) w = pos;
+    }
+}
+
+static void arc_text_free_cb(lv_event_t *e)
+{
+    lv_free(lv_event_get_user_data(e));
+}
+
+lv_obj_t *ui_arc_text_create(lv_obj_t *parent, int32_t radius)
+{
+    lv_obj_t *o = lv_obj_create(parent);
+    lv_obj_remove_style_all(o);
+    lv_obj_set_clickable(o, false);
+    lv_obj_set_scrollable(o, false);
+    arc_text_t *a = lv_zalloc(sizeof *a);
+    LV_ASSERT_MALLOC(a);
+    a->radius = radius;
+    lv_obj_set_user_data(o, a);
+    lv_obj_add_event_cb(o, arc_text_draw_cb, LV_EVENT_DRAW_MAIN, a);
+    lv_obj_add_event_cb(o, arc_text_free_cb, LV_EVENT_DELETE, a);
+    return o;
+}
+
+void ui_arc_text_set(lv_obj_t *o, const char *text)
+{
+    arc_text_t *a = lv_obj_get_user_data(o);
+    if (!strcmp(a->text, text)) return;
+    snprintf(a->text, sizeof a->text, "%s", text);
+    /* nicht mitten in einem Zeichen (UTF-8) enden */
+    size_t n = strlen(a->text);
+    if (n == sizeof a->text - 1) {
+        while (n && ((unsigned char)a->text[n - 1] & 0xC0) == 0x80) n--;
+        a->text[n ? n - 1 : 0] = 0;
+    }
+    lv_obj_invalidate(o);
 }

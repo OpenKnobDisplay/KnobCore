@@ -149,10 +149,12 @@ typedef struct {
     int brightness_battery; /* 10–100 %, im Akkubetrieb */
     int rotation_mode; /* Drehring-Beschleunigung: 0 Normal, 1 Dynamisch, 2 Boost */
     int dim_after;     /* Sekunden, 0 = aus */
-    int sleep_after;   /* Sekunden, 0 = aus */
-    int off_after;     /* Akkubetrieb: ausschalten nach Sekunden ohne Musik im Raum und Bedienung, 0 = nie */
+    int sleep_after;   /* Sekunden, 0 = aus; am USB (und ohne Akku) */
+    int sleep_battery; /* wie sleep_after, im Akkubetrieb */
+    int off_after;     /* Akkubetrieb: ausschalten nach Sekunden im Standby, 0 = nie */
     int standby;       /* ui_standby_t, am USB (und ohne Akku) */
-    int standby_battery; /* ui_standby_t im Akkubetrieb (Uhr hält Panel und Prozessor wach) */
+    int standby_battery; /* ui_standby_t im Akkubetrieb */
+    int night_dark;    /* Akkubetrieb: in dieser Zeit Display aus statt Uhr (sk_night.h), 0 = aus */
     int standby_brightness;
     int transition;    /* 0 Würfel, 1 Schieben (vertikale Wechsel) */
     int design;        /* 0 Klassisch, 1 Glas */
@@ -227,7 +229,7 @@ typedef struct ui_opt_s {
 enum {
     O_BRIGHTNESS = 1, O_ROTATION, O_DIM, O_SLEEP, O_STANDBY, O_STANDBY_BRIGHT, O_OFF, O_TRANSITION, O_DESIGN,
     O_GLASS, O_ACCENT, O_ORIENT, O_LANGUAGE, O_WIFI, O_DEBUG, O_RESET, O_VERSION, O_UPDATE, O_BATTERY, O_TEXT_SIZE,
-    O_LIFT,
+    O_LIFT, O_NIGHT,
 };
 /** Geräte-Einstellungen in Anzeigereihenfolge (ohne nicht vorhandene wie Akku oder Lagesensor). open: die
  *  Seite ist gerade offen (dann springt „Update“ nicht nach oben). Die Liste bleibt bis zum nächsten Aufruf gültig. */
@@ -411,6 +413,8 @@ bool ui_power_ok_for_update(void);
 bool ui_on_battery(void);
 /** Die gerade gültige Helligkeit: ui_cfg.brightness_battery im Akkubetrieb, sonst ui_cfg.brightness. */
 int *ui_brightness_cfg(void);
+/** Zeit bis zum Standby der aktuellen Stromquelle (ui_cfg.sleep_after oder sleep_battery), wie ui_brightness_cfg. */
+int *ui_sleep_cfg(void);
 /** Schlafmodus der aktuellen Stromquelle (ui_cfg.standby oder standby_battery), wie ui_brightness_cfg. */
 int *ui_standby_cfg(void);
 /** Letzte Akkumessung (alle BATT_POLL_MS); false = kein Akku-Chip oder noch keine gültige Messung. */
@@ -441,6 +445,11 @@ void scr_actions_close(void);
 void scr_actions_tap(int32_t x, int32_t y);
 void scr_actions_turn(int n);
 void scr_actions_tick(uint32_t now);
+
+/** Text auf einem Bogen, mittig oben im Objekt. Wie lv_arclabel, aber mit genauen Winkeln: Das rundet jeden Buchstaben
+ *  auf ganze Grad (am Rand gut 3 Pixel), die Abstände wurden ungleich. Schrift und Farbe über die Textstile. */
+lv_obj_t *ui_arc_text_create(lv_obj_t *parent, int32_t radius);
+void ui_arc_text_set(lv_obj_t *o, const char *text);
 
 /** Standby (standby.py): Uhr analog/digital oder Display aus, mit Pixelversatz. */
 void scr_standby_create(lv_obj_t *parent);

@@ -32,6 +32,14 @@ msgid "%s bereit"
 msgstr "%s ready"
 
 #: ui/scr_opts.c
+msgid "0 – 7 Uhr"
+msgstr "12 – 7 am"
+
+#: ui/scr_opts.c
+msgid "1 h"
+msgstr "1 h"
+
+#: ui/scr_opts.c
 msgid "1 min"
 msgstr "1 min"
 
@@ -44,16 +52,28 @@ msgid "10 s"
 msgstr "10 s"
 
 #: ui/scr_opts.c
-msgid "15 min"
-msgstr "15 min"
+msgid "12 h"
+msgstr "12 h"
 
 #: ui/scr_opts.c
 msgid "2 min"
 msgstr "2 min"
 
 #: ui/scr_opts.c
-msgid "30 min"
-msgstr "30 min"
+msgid "22 – 6 Uhr"
+msgstr "10 pm – 6 am"
+
+#: ui/scr_opts.c
+msgid "23 – 6 Uhr"
+msgstr "11 pm – 6 am"
+
+#: ui/scr_opts.c
+msgid "23 – 7 Uhr"
+msgstr "11 pm – 7 am"
+
+#: ui/scr_opts.c
+msgid "24 h"
+msgstr "24 h"
 
 #: ui/scr_opts.c
 msgid "30 s"
@@ -64,12 +84,12 @@ msgid "3D-Würfel"
 msgstr "3D cube"
 
 #: ui/scr_opts.c
-msgid "5 min"
-msgstr "5 min"
+msgid "4 h"
+msgstr "4 h"
 
 #: ui/scr_opts.c
-msgid "60 min"
-msgstr "60 min"
+msgid "5 min"
+msgstr "5 min"
 
 #: ui/scr_wifi.c
 msgid "Abbrechen"
@@ -355,6 +375,10 @@ msgstr "Mon"
 msgid "März"
 msgstr "Mar"
 
+#: ui/scr_opts.c
+msgid "Nachts dunkel (Akku)"
+msgstr "Dark at night (battery)"
+
 #: ui/scr_wifi.c
 msgid "Netz nicht gefunden"
 msgstr "Network not found"
@@ -430,6 +454,14 @@ msgstr "Slide"
 #: ui/scr_opts.c
 msgid "Schlafmodus"
 msgstr "Sleep"
+
+#: ui/scr_opts.c
+msgid "Schlafmodus (Akku)"
+msgstr "Sleep (battery)"
+
+#: ui/scr_opts.c
+msgid "Schlafmodus (USB)"
+msgstr "Sleep (USB)"
 
 #: ui/scr_standby.c
 msgid "Sep."
@@ -566,3 +598,12 @@ msgstr "Open"
 #: ui/ui_apps.c
 msgid "‹ Einstellungen"
 msgstr "‹ Settings"
+
+#~ msgid "15 min"
+#~ msgstr "15 min"
+
+#~ msgid "30 min"
+#~ msgstr "30 min"
+
+#~ msgid "60 min"
+#~ msgstr "60 min"

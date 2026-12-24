@@ -12,8 +12,15 @@ All notable changes to KnobCore are listed here. The format follows
 - Processor sleep in standby on battery: once the radio is off, the processor sleeps and the display shows the clock from
   its own memory. It wakes once a minute, and at once for the ring, touch, the button or lifting. Kconfig option
   `SOKNOB_SLEEP_STANDBY` (on by default).
+- Setting "Dark at night (battery)": between the chosen hours (default 11 pm to 6 am) the display stays off in standby
+  instead of showing the clock. `sk_night.h` holds the rule.
+- `ui_arc_text_create()` / `ui_arc_text_set()`: text along the round edge with even letter spacing.
 
 ### Changed
+- The time until sleep is now set separately for battery (new, default 30 seconds, dimmed after 15) and USB (5 minutes).
+- On battery the radio turns off 5 seconds after going to standby instead of 30.
+- Automatic power-off on battery: never, 1, 4, 12 or 24 hours, default 12 hours. Shorter times saved by earlier versions
+  become 12 hours; asleep the knob draws little, so switching off early no longer pays.
 - Both standby clocks have a power-saving look on battery: warm white with the same luminance but far less blue, an
   outlined hour hand, no minute dots, no leading zero. Size and brightness stay; on USB nothing changes.
 - Faster reconnect after standby: the knob uses its last IP address at once while the router confirms it, and keeps the
