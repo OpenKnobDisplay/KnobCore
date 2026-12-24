@@ -11,6 +11,8 @@ All notable changes to KnobCore are listed here. The format follows
   collect input and send the latest value once connected; `ui_toast_unsent()` tells when that did not work out.
 
 ### Changed
+- Both standby clocks have a power-saving look on battery: warm white with the same luminance but far less blue, an
+  outlined hour hand, no minute dots, no leading zero. Size and brightness stay; on USB nothing changes.
 - Faster reconnect after standby: the knob uses its last IP address at once while the router confirms it, and keeps the
   derived WPA2 key in RAM (never in flash, wiped when the Wi-Fi changes).
 - Picked up but not used: on battery the knob returns to standby after 10 seconds and turns the radio off right away.
