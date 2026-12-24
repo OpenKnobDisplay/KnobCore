@@ -226,6 +226,9 @@ esp_err_t esp_extconn_restart(void)
     esp_extconn_recv_hold(true); /* bis der Startbefehl draußen ist (esp_sip_bootup) */
     reset_2_dl_mode();
     for (int i = 0; i < 10; i++) {
+        /* SoKnob: sdmmc_card_init() legt den DMA-Puffer (512 Bytes, intern) neu an und vergisst den alten */
+        free(s_card->host.dma_aligned_buffer);
+        s_card->host.dma_aligned_buffer = NULL;
         ret = sdmmc_card_init(&s_host_cfg, s_card);
         if (ret == ESP_OK) {
             break;

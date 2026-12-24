@@ -20,6 +20,7 @@ All notable changes to KnobCore are listed here. The format follows
 ### Fixed
 - A new accent colour now reaches the arcs shown while editing a setting, the buttons of the classic design and the
   loading circle at once; they kept the old colour until the next restart.
+- Every radio restart after standby lost 512 bytes of internal RAM.
 
 ## [0.1.0] – 2026-12-22
 
