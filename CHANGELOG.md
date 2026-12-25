@@ -14,7 +14,7 @@ All notable changes to KnobCore are listed here. The format follows
 
 ### Changed
 - App switcher: one short press of the side button leads from an app to the clock and from the clock back to the app used
-  last; two short presses open the app picker.
+  last; two short presses open the app picker, and lead from there back to the app.
 - Automatic power-off on battery is off by default, and a time saved by earlier versions is not kept: asleep the knob draws
   little, and switched off it shows no clock. It can still be chosen in the settings.
 - A press right after picking the knob up no longer sends it back to standby.
@@ -32,6 +32,7 @@ All notable changes to KnobCore are listed here. The format follows
 - Unplugging USB could turn the display off at once, because the shorter time for battery had already passed.
 - The warning "Battery almost empty" was lost when the level was reached in standby; it now appears on waking.
 - Only picked up, the knob goes back to standby after 10 seconds even while an app waits for its server.
+- Going to standby could show the clock at full brightness for a moment before the picture faded out.
 - On battery an open hotspot kept the radio on in standby.
 - With a rotated display the standby clock appeared upside down (or sideways) for a moment when waking up.
 

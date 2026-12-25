@@ -990,7 +990,7 @@ static void sw_accent_changed(lv_color_t c)
         if (s_apps[i]->accent_changed) s_apps[i]->accent_changed(c);
 }
 
-/* Gehäusetaste: Uhr → zuletzt genutzte App, sonst → Uhr; zweimal kurz: App-Auswahl. Wecken wirkt sofort (kommt
+/* Gehäusetaste: Uhr → zuletzt genutzte App, sonst → Uhr; zweimal kurz: App-Auswahl und zurück. Wecken wirkt sofort (kommt
  * ein zweiter Druck, folgt die Auswahl). Zur Uhr geht es erst, wenn kein zweiter Druck kam: Sonst schliefen die
  * Apps kurz ein und bauten ihre Verbindungen neu auf. */
 static bool sw_button(int ev)
@@ -1012,7 +1012,8 @@ static bool sw_button(int ev)
     }
     if (second) {
         s_clock_due = false;
-        pick_open(); /* ist sie schon offen, bleibt sie es */
+        if (!s_pick_open) pick_open();
+        else if (s_front >= 0) app_open(s_front); /* zurück zur zuletzt genutzten App */
     }
     return true;
 }
