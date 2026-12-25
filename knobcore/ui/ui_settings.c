@@ -33,7 +33,7 @@ ui_settings_t ui_cfg = {
     .dim_after = 30,
     .sleep_after = 300,
     .sleep_battery = 30, /* Akku: wach kostet am meisten, und das Wecken geht schnell */
-    .off_after = 12 * 3600, /* Akku: im Schlaf zieht das Gerät wenig; nur wenn es lange liegen bleibt, ganz aus */
+    .off_after = 0, /* Akku: im Schlaf zieht das Gerät wenig, und ausgeschaltet fehlte die Uhr */
     .standby = STANDBY_DIGITAL,
     .standby_battery = STANDBY_OFF, /* Akku: die Uhr kostet Strom, Display aus hält länger */
     .night_dark = 2306,
@@ -102,7 +102,8 @@ static const ui_settings_int_t FIELDS[] = {
     {"dim_after", &ui_cfg.dim_after},
     {"sleep_after", &ui_cfg.sleep_after},
     {"sleep_battery", &ui_cfg.sleep_battery},
-    {"off_after", &ui_cfg.off_after},
+    /* bis KnobCore 0.2.0 „off_after“: Dessen Werte stammten aus der Zeit ohne Prozessorschlaf, daher nicht übernommen */
+    {"power_off_after", &ui_cfg.off_after},
     {"standby", &ui_cfg.standby},
     {"standby_battery", &ui_cfg.standby_battery},
     {"night_dark", &ui_cfg.night_dark},
@@ -234,8 +235,6 @@ void ui_settings_load(const ui_config_t *cfg)
     free(text);
     /* Bis KnobCore 0.2.0 galt ein Wert für USB und Akku: übernehmen */
     if (ui_cfg.standby_brightness_battery <= 0) ui_cfg.standby_brightness_battery = ui_cfg.standby_brightness;
-    /* Bis KnobCore 0.1.0 gab es 5 bis 30 min (Vorgabe 15 min): Ohne Prozessorschlaf war der Akku sonst bald leer */
-    if (ui_cfg.off_after > 0 && ui_cfg.off_after < 3600) ui_cfg.off_after = 12 * 3600;
 }
 
 void ui_settings_set_language(int lang)
