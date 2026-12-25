@@ -530,7 +530,7 @@ static void pick_tick(float dt)
     if (lv_obj_is_hidden(s_pick)) return;
     if (s_spin.on) {
         const uint32_t now = lv_tick_get();
-        s_pos = ui_spin_step(&s_spin, s_pos, dt, now);
+        s_pos = ui_spin_step(&s_spin, s_pos, dt, s_n, now);
         s_to = (int)lroundf(s_pos);
         if (wrap(s_to) != s_sel) { /* klickt an jedem Symbol, das durch die Mitte läuft */
             static uint32_t click_t;
@@ -576,7 +576,7 @@ static void pick_turn(int n, uint32_t dt_ms)
         return;
     }
     const bool was = s_spin.on;
-    if (!ui_spin_detent(&s_spin, n, dt_ms, lv_tick_get())) pick_move(n);
+    if (!ui_spin_detent(&s_spin, n, dt_ms, s_to, lv_tick_get())) pick_move(n);
     else if (was && !s_spin.on) s_to = (int)lroundf(s_pos), s_sel = wrap(s_to); /* gegengedreht */
 }
 

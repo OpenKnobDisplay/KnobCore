@@ -7,7 +7,8 @@ All notable changes to KnobCore are listed here. The format follows
 ## [Unreleased]
 
 ### Added
-- App picker: turning the ring fast spins the carousel like a wheel of fortune; it rolls out and stops exactly on an app.
+- App picker: turning the ring fast spins the carousel like a wheel of fortune; it rolls out and always stops on
+  the next app.
   Turning back or touching the display stops it. Slow turning still moves one app per step.
 
 ## [0.3.0] – 2026-12-25
