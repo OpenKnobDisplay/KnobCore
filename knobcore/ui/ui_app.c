@@ -239,6 +239,14 @@ static bool wants_clock(void)
 
 static bool s_home_pending; /* Standby: zur Wiedergabe wechseln, sobald das Bild ausgeblendet ist */
 
+/* Ist das Bild ausgeblendet? Mit Vorzeichen: Beginnt der Standby mitten im Takt (App-Umschalter, langes Halten),
+ * liegt s_sleep_t0 nach dem Taktbeginn now. Ohne Vorzeichen galt das als fertig: Die Uhr erschien hell, wurde
+ * schwarz und kam dann erst richtig. */
+static bool faded_out(uint32_t now)
+{
+    return (int32_t)(now - s_sleep_t0) >= FADE_OUT_MS;
+}
+
 static void enter_sleep(int view, bool fade)
 {
     if (!s_sleeping) {
@@ -360,7 +368,7 @@ static float clock_level(void)
 static float brightness_goal(uint32_t now)
 {
     if (s_sleeping) {
-        if (!wants_clock() || lv_tick_diff(now, s_sleep_t0) < FADE_OUT_MS) return 0;
+        if (!wants_clock() || !faded_out(now)) return 0;
         return clock_level();
     }
     if (s_preview) return clock_level(); /* Vorschau in der Helligkeit der Uhr */
@@ -538,12 +546,12 @@ static void step_power(uint32_t now, float dt)
     }
     /* dunkel, oder die Uhr deckt im selben Bild alles ab (scr_standby_show gleich darunter) */
     if (s_home_pending &&
-        (!s_sleeping || s_level < 0.01f || (wants_clock() && lv_tick_diff(now, s_sleep_t0) >= FADE_OUT_MS))) {
+        (!s_sleeping || s_level < 0.01f || (wants_clock() && faded_out(now)))) {
         if (s_sleeping && s_mod->home) s_mod->home(true); /* im Ausblenden geweckt: bleibt, wo es war */
         s_home_pending = false;
     }
     /* Uhr erscheint, sobald das Bild ausgeblendet ist; per Halten aufgerufen auch bei „Display aus“ */
-    if (s_sleeping && wants_clock() && lv_tick_diff(now, s_sleep_t0) >= FADE_OUT_MS) {
+    if (s_sleeping && wants_clock() && faded_out(now)) {
         scr_standby_show(*ui_standby_cfg() == STANDBY_OFF ? STANDBY_DIGITAL : *ui_standby_cfg());
     } else if (s_sleeping && !wants_clock() && s_level < 0.01f) {
         scr_standby_show(STANDBY_OFF);
