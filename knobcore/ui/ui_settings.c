@@ -38,6 +38,7 @@ ui_settings_t ui_cfg = {
     .standby_battery = STANDBY_OFF, /* Akku: die Uhr kostet Strom, Display aus hält länger */
     .night_dark = 2306,
     .standby_brightness = 35,
+    .standby_brightness_battery = 35,
     .transition = 0,
     .glass_level = 1,
     .design = 1, /* Glas-Design als Vorgabe (Emulator: classic) */
@@ -106,6 +107,7 @@ static const ui_settings_int_t FIELDS[] = {
     {"standby_battery", &ui_cfg.standby_battery},
     {"night_dark", &ui_cfg.night_dark},
     {"standby_brightness", &ui_cfg.standby_brightness},
+    {"standby_brightness_battery", &ui_cfg.standby_brightness_battery},
     {"transition", &ui_cfg.transition},
     {"design", &ui_cfg.design},
     {"glass_level", &ui_cfg.glass_level},
@@ -221,6 +223,7 @@ void ui_settings_load(const ui_config_t *cfg)
     s_write = cfg->settings_write;
     char *text = s_read ? s_read() : s_path[0] ? read_file(s_path) : NULL;
     if (!text) return;
+    ui_cfg.standby_brightness_battery = 0; /* fehlt in älteren Einstellungen, siehe unten */
     for (char *line = text, *next; line && *line; line = next) {
         next = strchr(line, '\n');
         if (next) *next++ = 0;
@@ -229,6 +232,8 @@ void ui_settings_load(const ui_config_t *cfg)
         parse_line(line);
     }
     free(text);
+    /* Bis KnobCore 0.2.0 galt ein Wert für USB und Akku: übernehmen */
+    if (ui_cfg.standby_brightness_battery <= 0) ui_cfg.standby_brightness_battery = ui_cfg.standby_brightness;
     /* Bis KnobCore 0.1.0 gab es 5 bis 30 min (Vorgabe 15 min): Ohne Prozessorschlaf war der Akku sonst bald leer */
     if (ui_cfg.off_after > 0 && ui_cfg.off_after < 3600) ui_cfg.off_after = 12 * 3600;
 }

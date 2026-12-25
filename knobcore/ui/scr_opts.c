@@ -292,7 +292,7 @@ int ui_opt_get(const ui_opt_t *o)
     case O_SLEEP: return *ui_sleep_cfg(); /* je Stromquelle */
     case O_NIGHT: return ui_cfg.night_dark;
     case O_STANDBY: return *ui_standby_cfg(); /* wie die Helligkeit je Stromquelle */
-    case O_STANDBY_BRIGHT: return ui_cfg.standby_brightness;
+    case O_STANDBY_BRIGHT: return *ui_clock_brightness_cfg();
     case O_OFF: return ui_cfg.off_after;
     case O_TRANSITION: return ui_cfg.transition;
     case O_DESIGN: return ui_cfg.design;
@@ -327,7 +327,7 @@ void ui_opt_set(const ui_opt_t *o, int v)
     case O_SLEEP: cfg = ui_sleep_cfg(); break;
     case O_NIGHT: cfg = &ui_cfg.night_dark; break;
     case O_STANDBY: cfg = ui_standby_cfg(); break;
-    case O_STANDBY_BRIGHT: cfg = &ui_cfg.standby_brightness; break;
+    case O_STANDBY_BRIGHT: cfg = ui_clock_brightness_cfg(); break;
     case O_OFF: cfg = &ui_cfg.off_after; break;
     case O_TRANSITION: cfg = &ui_cfg.transition; break;
     case O_DESIGN: cfg = &ui_cfg.design; break;
@@ -378,6 +378,9 @@ static void opt_text(const ui_opt_t *o, int v, char *buf, size_t n)
         battery_text(v, buf, n);
     } else if (o->id == O_VERSION) {
         snprintf(buf, n, "%s", s_version ? s_version : TR("Simulator"));
+    if (o->id == O_STANDBY_BRIGHT && battery_seen()) {
+        return ui_on_battery() ? TR("Helligkeit Uhr (Akku)") : TR("Helligkeit Uhr (USB)");
+    }
     } else if (o->id == O_UPDATE) {
         update_text(buf, n);
     } else if (o->kind == OPT_BOOL) {

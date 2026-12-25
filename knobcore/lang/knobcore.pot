@@ -291,6 +291,14 @@ msgstr ""
 msgid "Helligkeit Uhr"
 msgstr ""
 
+#: ui/scr_opts.c
+msgid "Helligkeit Uhr (Akku)"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Helligkeit Uhr (USB)"
+msgstr ""
+
 #: ui/scr_wifi.c
 msgid "Hotspot wird geöffnet …"
 msgstr ""

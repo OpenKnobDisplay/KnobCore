@@ -155,7 +155,8 @@ typedef struct {
     int standby;       /* ui_standby_t, am USB (und ohne Akku) */
     int standby_battery; /* ui_standby_t im Akkubetrieb */
     int night_dark;    /* Akkubetrieb: in dieser Zeit Display aus statt Uhr (sk_night.h), 0 = aus */
-    int standby_brightness;
+    int standby_brightness; /* Uhr, 5–60 %, am USB (und ohne Akku) */
+    int standby_brightness_battery; /* Uhr im Akkubetrieb */
     int transition;    /* 0 Würfel, 1 Schieben (vertikale Wechsel) */
     int design;        /* 0 Klassisch, 1 Glas */
     int glass_level;   /* Glaseffekt: 0 Dezent, 1 Normal, 2 Kräftig (ui_glass_set_level) */
@@ -417,6 +418,8 @@ int *ui_brightness_cfg(void);
 int *ui_sleep_cfg(void);
 /** Schlafmodus der aktuellen Stromquelle (ui_cfg.standby oder standby_battery), wie ui_brightness_cfg. */
 int *ui_standby_cfg(void);
+/** Helligkeit der Uhr für die aktuelle Stromquelle, wie ui_brightness_cfg. */
+int *ui_clock_brightness_cfg(void);
 /** Letzte Akkumessung (alle BATT_POLL_MS); false = kein Akku-Chip oder noch keine gültige Messung. */
 bool ui_battery_last(ui_battery_t *out);
 void scr_actions_create(lv_obj_t *parent);

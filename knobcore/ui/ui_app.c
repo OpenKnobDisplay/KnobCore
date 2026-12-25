@@ -349,7 +349,7 @@ static void step_preview(void)
 
 static float clock_level(void)
 {
-    return 0.02f + 0.98f * powf(ui_cfg.standby_brightness / 100.0f, 1.6f);
+    return 0.02f + 0.98f * powf(*ui_clock_brightness_cfg() / 100.0f, 1.6f);
 }
 
 /* Ziel-Helligkeit; Gammakurve, damit die Stufen 10 … 100 % gleichmäßig wirken */
@@ -401,6 +401,11 @@ int *ui_sleep_cfg(void)
 int *ui_standby_cfg(void)
 {
     return s_on_battery ? &ui_cfg.standby_battery : &ui_cfg.standby;
+}
+
+int *ui_clock_brightness_cfg(void)
+{
+    return s_on_battery ? &ui_cfg.standby_brightness_battery : &ui_cfg.standby_brightness;
 }
 
 lv_color_t ui_accent(void)

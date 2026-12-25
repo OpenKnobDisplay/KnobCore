@@ -291,6 +291,14 @@ msgstr "Brightness (USB)"
 msgid "Helligkeit Uhr"
 msgstr "Clock brightness"
 
+#: ui/scr_opts.c
+msgid "Helligkeit Uhr (Akku)"
+msgstr "Clock brightness (battery)"
+
+#: ui/scr_opts.c
+msgid "Helligkeit Uhr (USB)"
+msgstr "Clock brightness (USB)"
+
 #: ui/scr_wifi.c
 msgid "Hotspot wird geöffnet …"
 msgstr "Opening hotspot …"
