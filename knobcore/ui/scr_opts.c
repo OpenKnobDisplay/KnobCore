@@ -133,8 +133,11 @@ void scr_opts_system_init(const char *version, void (*factory_reset)(void), void
 
 /* Nach dem Start einmal leise nach einem Update suchen: AUTO_CHECK_MS, nachdem die Lautsprecher
  * gefunden sind (das Netz steht dann sicher, und der Start ist vorbei). Installiert wird nie von selbst;
- * eine neuere Version meldet ein kurzer Hinweis, sobald das Display wach ist. */
+ * eine neuere Version meldet ein kurzer Hinweis, sobald das Display wach ist. Danach täglich: Mit dem
+ * Prozessorschlaf läuft das Gerät wochenlang ohne Neustart. Nur wach, denn im Standby ist am Akku der Funk aus. */
 #define AUTO_CHECK_MS 10000
+#define AUTO_AGAIN_MS (24 * 3600 * 1000u)
+#define AUTO_RETRY_MS (3600 * 1000u) /* Suche gescheitert, z. B. mittendrin eingeschlafen */
 
 /* Update-Zustand abholen (UI-Takt); bei Änderung neu zeichnen. Im Simulator ohne Wirkung. */
 void scr_opts_ota_poll(void)
@@ -146,14 +149,22 @@ void scr_opts_ota_poll(void)
         s_ota = o;
         ui_dirty();
     }
-    static uint32_t ready_t;
-    static bool auto_done, hint;
-    if (!auto_done && s_ota.state == UI_OTA_IDLE && ui_module()->online && ui_module()->online()) {
-        if (!ready_t) ready_t = lv_tick_get() | 1;
-        else if (lv_tick_diff(lv_tick_get(), ready_t) >= AUTO_CHECK_MS) {
-            auto_done = hint = true;
-            s_ota_start(false);
-        }
+    static uint32_t ready_t, checked_t;
+    static bool hint;
+    const uint32_t now = lv_tick_get();
+    const bool due = s_ota.state == UI_OTA_IDLE ||
+                     (s_ota.state == UI_OTA_CURRENT && lv_tick_diff(now, checked_t) >= AUTO_AGAIN_MS) ||
+                     (s_ota.state == UI_OTA_ERROR && lv_tick_diff(now, checked_t) >= AUTO_RETRY_MS);
+    if (s_ota.state == UI_OTA_CHECKING) checked_t = now; /* auch von Hand angestoßen */
+    if (!due || ui_sleeping() || !ui_module()->online || !ui_module()->online()) {
+        ready_t = 0;
+    } else if (!ready_t) {
+        ready_t = now | 1;
+    } else if (lv_tick_diff(now, ready_t) >= AUTO_CHECK_MS) {
+        ready_t = 0;
+        checked_t = now;
+        hint = true;
+        s_ota_start(false);
     }
     if (hint && s_ota.state != UI_OTA_CHECKING && s_ota.state != UI_OTA_IDLE) {
         if (s_ota.state != UI_OTA_AVAILABLE) hint = false; /* aktuell oder Fehler: nichts melden */
@@ -367,6 +378,9 @@ static const char *opt_label(const ui_opt_t *o)
     if (o->id == O_STANDBY && battery_seen()) {
         return ui_on_battery() ? TR("Im Schlafmodus (Akku)") : TR("Im Schlafmodus (USB)");
     }
+    if (o->id == O_STANDBY_BRIGHT && battery_seen()) {
+        return ui_on_battery() ? TR("Helligkeit Uhr (Akku)") : TR("Helligkeit Uhr (USB)");
+    }
     return TR(o->label);
 }
 
@@ -378,9 +392,6 @@ static void opt_text(const ui_opt_t *o, int v, char *buf, size_t n)
         battery_text(v, buf, n);
     } else if (o->id == O_VERSION) {
         snprintf(buf, n, "%s", s_version ? s_version : TR("Simulator"));
-    if (o->id == O_STANDBY_BRIGHT && battery_seen()) {
-        return ui_on_battery() ? TR("Helligkeit Uhr (Akku)") : TR("Helligkeit Uhr (USB)");
-    }
     } else if (o->id == O_UPDATE) {
         update_text(buf, n);
     } else if (o->kind == OPT_BOOL) {

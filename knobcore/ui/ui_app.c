@@ -466,7 +466,8 @@ static bool keep_on(uint32_t now)
     static bool was;
     const int32_t idle = (int32_t)(now - s_last_input);
     const bool mod = s_mod->keep_on && s_mod->keep_on();
-    const bool want = !s_sleeping && (mod || scr_wifi_showing());
+    /* nur angehoben: nicht. Sonst bliebe es bei jedem Anstoßen minutenlang hell, wenn der Server gerade fehlt */
+    const bool want = !s_sleeping && !(s_lift_only && on_battery()) && (mod || scr_wifi_showing());
     const bool on = want && idle < (int32_t)(mod ? UI_KEEP_ON_MAX_MS : UI_SETUP_ON_MS);
     if (was && !want && !s_sleeping) s_last_input = now; /* fertig: das Ergebnis nicht sofort dimmen */
     was = on;
@@ -626,10 +627,18 @@ static void step_battery(uint32_t now)
         bool ok = s_read_battery(&b);
         s_batt_last = b;
         s_batt_ok = ok;
+        const bool was = s_on_battery;
         s_on_battery = ok && b.present && !b.usb;
+        /* USB abgezogen oder angesteckt: Zeit bis zum Standby neu beginnen. Am Akku ist sie viel kürzer, das
+         * Display ginge sonst beim Abziehen sofort aus. */
+        if (was != s_on_battery && !s_sleeping) {
+            s_last_input = now;
+            s_dimmed = false;
+        }
         update_power_save();
         s_batt_percent = ok && b.present ? b.percent : 100;
-        if (ui_battery_warn(&b, ok, &s_batt_armed)) ui_toast(TR("Akku fast leer"));
+        /* im Standby sähe sie niemand, und sie kommt nur einmal: beim Wecken melden */
+        if (!s_sleeping && ui_battery_warn(&b, ok, &s_batt_armed)) ui_toast(TR("Akku fast leer"));
         ui_battery_view_t v = ui_battery_view(&b, ok);
         if (v.fill != s_batt_view.fill || v.low != s_batt_view.low) {
             int inner = BATT_W - 8;
