@@ -19,7 +19,6 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <string.h>
-#include <time.h>
 
 #define QUEUE_LEN 16
 #define TICK_MS   250
@@ -28,7 +27,6 @@
 #define LINK_MS   10000 /* so oft IP und Signalstärke abfragen, solange verbunden (fragt den Funkchip) */
 
 static pthread_mutex_t s_lock = PTHREAD_MUTEX_INITIALIZER;
-static pthread_mutex_t s_scan_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_t s_thread;
 static bool s_started;
 static sk_net_config_t s_cfg;
@@ -81,6 +79,11 @@ void sk_net_pause(bool pause)
     sk_net_event(pause ? SK_EV_PAUSE : SK_EV_RESUME, 0);
 }
 
+void sk_net_present(bool present)
+{
+    sk_net_event(SK_EV_PRESENT, present);
+}
+
 bool sk_net_submit(const sk_wifi_creds_t *c)
 {
     pthread_mutex_lock(&s_lock);
@@ -93,31 +96,119 @@ bool sk_net_submit(const sk_wifi_creds_t *c)
     return ok;
 }
 
-/* Eine Netzsuche wechselt den Funkkanal; ist der Hotspot offen, verlieren Handys dabei die Verbindung
- * (sie flogen nach dem Öffnen der Seite aus dem Hotspot). Deshalb wird kurz vor dem Öffnen gesucht und
- * die Seite bekommt diese Liste; erst „Erneut suchen“ nach SCAN_FRESH_S sucht wieder wirklich. */
-#define SCAN_FRESH_S 30
-static sk_scan_entry_t s_scan_cache[SK_SCAN_MAX];
-static int s_scan_n = -1;
-static time_t s_scan_t;
+/* ------------------------------------------------------------------ Netzsuche
+ *
+ * Kurz vor dem Öffnen des Hotspots einmal über alle Kanäle: So steht die Liste schon da, wenn die Seite aufgeht.
+ * Danach sucht der Ablauf-Thread im Hintergrund in kleinen Teilen (je ein Kanal, ~0,1 s). Zwischen den Teilen
+ * bleibt der Funk auf dem Hotspot-Kanal, sonst flögen Handys heraus, und Verbindungsversuche kommen der Suche
+ * nie in die Quere (derselbe Thread). Die Seite holt nur den Zwischenstand und wartet nie auf den Funk.
+ *
+ * Wichtig: Eine gescheiterte Suche ist kein Ergebnis. Früher galt sie 30 s lang als „0 Netze“. */
+#define SCAN_FRESH_MS 30000 /* ältere Liste: Die Seite bekommt sie, zugleich wird neu gesucht */
+#define SCAN_EMPTY_MS 2000  /* nichts gefunden: so lange bis zur nächsten Suche */
+#define SCAN_PAUSE_MS 150   /* nach je zwei Teilen auf dem Hotspot-Kanal bleiben (ESP-IDF: 120) */
+#define SCAN_RETRY_MS 400   /* Funk verbindet gerade: denselben Teil dann erneut */
+#define SCAN_TRIES    15    /* so oft, dann von vorn */
 
-static int scan_now(void)
+static sk_scan_entry_t s_scan[SK_SCAN_MAX]; /* gültige Liste (unter s_lock) */
+static int s_scan_n;
+static bool s_scan_have;    /* s_scan stammt aus einer gelungenen Suche */
+static uint32_t s_scan_t;   /* Ende der letzten Suche */
+static bool s_scan_want, s_scan_busy;
+static sk_scan_entry_t s_work[SK_SCAN_MAX]; /* laufende Suche (nur Ablauf-Thread) */
+static int s_work_n, s_part, s_tries;
+static uint32_t s_part_at;
+
+static void scan_publish(bool done, uint32_t now)
 {
-    int n = s_cfg.drv->scan(s_scan_cache, SK_SCAN_MAX);
-    s_scan_n = n < 0 ? 0 : n > SK_SCAN_MAX ? SK_SCAN_MAX : n;
-    s_scan_t = time(NULL);
-    return s_scan_n;
+    pthread_mutex_lock(&s_lock);
+    /* unterwegs nur zeigen, was mehr ist als bisher: die alte Liste soll nicht kurz schrumpfen */
+    if (done || s_work_n > s_scan_n) {
+        memcpy(s_scan, s_work, (size_t)s_work_n * sizeof *s_scan);
+        s_scan_n = s_work_n;
+    }
+    if (done) {
+        s_scan_have = true;
+        s_scan_busy = false;
+        s_scan_t = now;
+    }
+    pthread_mutex_unlock(&s_lock);
 }
 
-int sk_net_scan(sk_scan_entry_t *out, int max)
+/* Vor dem Öffnen des Hotspots: alle Kanäle am Stück (blockiert ~2 s) */
+static void scan_all(void)
 {
-    if (!s_started || !s_cfg.drv->scan) return 0;
-    pthread_mutex_lock(&s_scan_lock); /* nie zwei Suchen gleichzeitig */
-    if (s_scan_n < 0 || time(NULL) - s_scan_t >= SCAN_FRESH_S) scan_now();
+    int n = SK_SCAN_FAIL;
+    for (int i = 0; i < 4 && n < 0; i++) { /* direkt nach dem Trennen ist der Funk kurz nicht bereit */
+        if (i) sk_sleep_ms(250);
+        n = s_cfg.drv->scan(0, s_work, 0, SK_SCAN_MAX);
+    }
+    pthread_mutex_lock(&s_lock);
+    s_scan_busy = s_scan_want = false;
+    pthread_mutex_unlock(&s_lock);
+    if (n > 0) {
+        s_work_n = n;
+        scan_publish(true, sk_now_ms());
+    }
+    printf("[wlan] Netzsuche vor dem Hotspot: %d\n", n);
+}
+
+/* Im Takt des Ablauf-Threads: höchstens ein Teil der Suche */
+static void scan_step(uint32_t now)
+{
+    if (!s_cfg.drv->scan) return;
+    pthread_mutex_lock(&s_lock);
+    bool may = s_m.state == SK_NET_SETUP && s_m.ap_open;
+    if (!may) s_scan_busy = false; /* z. B. neue Daten werden ausprobiert: danach bei Bedarf von vorn */
+    bool start = may && !s_scan_busy &&
+                 (s_scan_want || !s_scan_have || (!s_scan_n && now - s_scan_t >= SCAN_EMPTY_MS));
+    if (start) {
+        s_scan_busy = true;
+        s_scan_want = false;
+    }
+    bool busy = s_scan_busy;
+    pthread_mutex_unlock(&s_lock);
+    if (start) {
+        s_work_n = s_part = s_tries = 0;
+        s_part_at = now;
+    }
+    if (!busy || (int32_t)(now - s_part_at) < 0) return;
+    int n = s_cfg.drv->scan(s_part, s_work, s_work_n, SK_SCAN_MAX);
+    now = sk_now_ms();
+    if (n == SK_SCAN_END) {
+        scan_publish(true, now);
+        printf("[wlan] Netzsuche fertig: %d\n", s_work_n);
+    } else if (n < 0) {
+        s_part_at = now + SCAN_RETRY_MS;
+        if (++s_tries >= SCAN_TRIES) {
+            printf("[wlan] Netzsuche nicht möglich, neuer Anlauf\n");
+            s_part = s_work_n = s_tries = 0;
+        }
+    } else {
+        s_work_n = n;
+        s_tries = 0;
+        if (s_part++ % 2) s_part_at = now + SCAN_PAUSE_MS;
+        scan_publish(false, now);
+    }
+}
+
+int sk_net_scan(sk_scan_entry_t *out, int max, bool *busy)
+{
+    pthread_mutex_lock(&s_lock);
+    if (s_scan_have && !s_scan_busy && sk_now_ms() - s_scan_t >= SCAN_FRESH_MS) s_scan_want = true;
     int n = s_scan_n < max ? s_scan_n : max;
-    memcpy(out, s_scan_cache, (size_t)n * sizeof *out);
-    pthread_mutex_unlock(&s_scan_lock);
+    memcpy(out, s_scan, (size_t)n * sizeof *out);
+    /* leer heißt: es wird gleich weitergesucht */
+    *busy = s_started && s_cfg.drv->scan && (s_scan_busy || s_scan_want || !s_scan_n);
+    pthread_mutex_unlock(&s_lock);
     return n;
+}
+
+void sk_net_rescan(void)
+{
+    pthread_mutex_lock(&s_lock);
+    if (!s_scan_busy) s_scan_want = true;
+    pthread_mutex_unlock(&s_lock);
 }
 
 void sk_net_status(sk_net_status_t *out)
@@ -146,11 +237,7 @@ static void open_ap(void)
     sk_wipe(rnd, sizeof rnd);
     const char *id = d->device_id ? d->device_id() : NULL;
     snprintf(ssid, sizeof ssid, "SoKnob-%.4s", id && id[0] ? id : "0000");
-    if (d->scan) { /* vor dem Öffnen suchen, siehe sk_net_scan */
-        pthread_mutex_lock(&s_scan_lock);
-        scan_now();
-        pthread_mutex_unlock(&s_scan_lock);
-    }
+    if (d->scan) scan_all();
     if (d->ap_open(ssid, pass, ip)) {
         pthread_mutex_lock(&s_lock);
         snprintf(s_st.ap_ssid, sizeof s_st.ap_ssid, "%s", ssid);
@@ -185,6 +272,10 @@ static void run(unsigned a)
     const sk_net_driver_t *d = s_cfg.drv;
     sk_wifi_creds_t c;
     if (a & SK_ACT_STA_STOP) d->sta_stop();
+    /* Hotspot vor allem anderen schließen: bevor der Funk ausgeht, und bevor neu verbunden wird. Eine Verbindung,
+     * die noch im Doppelbetrieb (Hotspot + Heimnetz) entsteht, bekommt am Gerät keine Pakete (nicht einmal eine
+     * Adresse vom Router). */
+    if (a & SK_ACT_AP_CLOSE) close_ap();
     if ((a & SK_ACT_RADIO_OFF) && d->radio) {
         d->radio(false);
         printf("[wlan] Funk aus (Standby)\n");
@@ -201,9 +292,6 @@ static void run(unsigned a)
         printf("[wlan] Zugangsdaten gelöscht\n");
     }
     if (a & SK_ACT_AP_OPEN) open_ap();
-    /* Hotspot zuerst schließen, dann verbinden: Eine Verbindung, die noch im Doppelbetrieb (Hotspot +
-     * Heimnetz) entsteht, bekommt am Gerät keine Pakete (nicht einmal eine Adresse vom Router). */
-    if (a & SK_ACT_AP_CLOSE) close_ap();
     if (a & (SK_ACT_CONNECT_SAVED | SK_ACT_CONNECT_NEW)) {
         pthread_mutex_lock(&s_lock);
         c = (a & SK_ACT_CONNECT_NEW) ? s_new : s_saved;
@@ -302,6 +390,7 @@ static void *net_main(void *arg)
             }
             if (a) run(a);
         }
+        scan_step(sk_now_ms());
         if (want_link) {
             last_link = now;
             poll_link();

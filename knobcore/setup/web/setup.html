@@ -196,7 +196,7 @@ const TEXTS = {
     connected: "Verbunden",
     done_hint: "Der Einrichtungs-Hotspot schließt gleich. Das Handy wechselt dann zurück in dein WLAN; diese Seite kann geschlossen werden.",
     footer: "SoKnob funkt nur im 2,4-GHz-Band. Das Passwort bleibt im Gerät.",
-    title: "SoKnob einrichten", other_title: "Anderes Netzwerk", none: "Keine Netzwerke gefunden.",
+    title: "SoKnob einrichten", other_title: "Anderes Netzwerk",
     ip: "IP-Adresse", signal: "Signal",
     ssid_empty: "Bitte den Namen des Netzwerks eingeben.",
     ssid_long: "Der Name ist zu lang (höchstens 32 Bytes).",
@@ -220,7 +220,7 @@ const TEXTS = {
     connected: "Connected",
     done_hint: "The setup hotspot will close shortly. Your phone will then switch back to your Wi-Fi; you can close this page.",
     footer: "SoKnob only uses the 2.4 GHz band. The password stays on the device.",
-    title: "Set up SoKnob", other_title: "Other network", none: "No networks found.",
+    title: "Set up SoKnob", other_title: "Other network",
     ip: "IP address", signal: "Signal",
     ssid_empty: "Please enter the network name.",
     ssid_long: "The name is too long (at most 32 bytes).",
@@ -300,38 +300,47 @@ function icons(rssi, lock) {
   return svg;
 }
 
-async function scan() {
-  const box = $("nets");
-  box.replaceChildren(Object.assign(document.createElement("div"), { className: "empty", textContent: TEXT.scanning }));
-  $("rescan").disabled = true;
-  try {
-    // Die Suche wechselt den Funkkanal: das Handy verliert dabei kurz die Verbindung und die Anfrage
-    // bricht ab. Dann erneut fragen; ist die Suche fertig, liefert das Gerät die Liste sofort.
-    let data, until = Date.now() + 30000;
-    for (;;) {
-      try { ({ data } = await api("/api/scan")); break; }
-      catch (e) {
-        if (Date.now() > until) throw e;
-        await new Promise(r => setTimeout(r, 1500));
-      }
+let scanRun = 0;
+
+function note(text) {
+  $("nets").replaceChildren(Object.assign(document.createElement("div"), { className: "empty", textContent: text }));
+}
+
+function row(n) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "row";
+  const name = document.createElement("span");
+  name.className = "name"; name.textContent = n.ssid;   // nie innerHTML: Namen sind fremde Eingaben
+  b.append(name, icons(n.rssi, n.lock));
+  b.addEventListener("click", () => pick({ ssid: n.ssid, lock: n.lock }));
+  return b;
+}
+
+/* Das Gerät sucht im Hintergrund und antwortet sofort mit dem Zwischenstand. Hier nur nachfragen, solange die Suche
+ * läuft; die Liste wächst dabei. Beim Kanalwechsel kann eine Anfrage hängen bleiben: dann einfach die nächste. */
+async function scan(again) {
+  const run = ++scanRun;                 // ein neuer Aufruf beendet den alten
+  let shown = "", fails = 0;
+  if (!$("nets").querySelector(".row")) note(TEXT.scanning);
+  $("rescan").textContent = TEXT.scanning;
+  while (run === scanRun) {
+    let wait = 700;
+    try {
+      if (again) { await api("/api/rescan", { method: "POST" }); again = false; }
+      const { data } = await api("/api/scan");
+      if (run !== scanRun) return;
+      fails = 0;
+      const nets = Array.isArray(data.nets) ? data.nets : [], key = JSON.stringify(nets);
+      if (nets.length && key !== shown) { $("nets").replaceChildren(...nets.map(row)); shown = key; }
+      if (nets.length && !data.busy) break;
+    } catch (e) {
+      if (run !== scanRun) return;
+      if (++fails === 6 && !shown) note(TEXT.net);
+      wait = 1000;
     }
-    box.replaceChildren();
-    if (!Array.isArray(data) || !data.length) {
-      box.appendChild(Object.assign(document.createElement("div"), { className: "empty", textContent: TEXT.none }));
-    }
-    for (const n of Array.isArray(data) ? data : []) {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "row";
-      const name = document.createElement("span");
-      name.className = "name"; name.textContent = n.ssid;   // nie innerHTML: Namen sind fremde Eingaben
-      b.append(name, icons(n.rssi, n.lock));
-      b.addEventListener("click", () => pick({ ssid: n.ssid, lock: n.lock }));
-      box.appendChild(b);
-    }
-  } catch (e) {
-    box.replaceChildren(Object.assign(document.createElement("div"), { className: "empty", textContent: TEXT.net }));
+    await new Promise(r => setTimeout(r, wait));
   }
-  $("rescan").disabled = false;
+  if (run === scanRun) $("rescan").textContent = TEXT.rescan;
 }
 
 function pick(net) {
@@ -412,7 +421,7 @@ $("eye").addEventListener("click", () => {
 });
 $("other").addEventListener("click", () => pick(null));
 $("back").addEventListener("click", () => { $("pass").value = ""; show("v-list"); });
-$("rescan").addEventListener("click", scan);
+$("rescan").addEventListener("click", () => scan(true));
 $("v-pass").addEventListener("submit", submit);
 
 (async () => {

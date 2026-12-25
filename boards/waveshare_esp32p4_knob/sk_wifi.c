@@ -47,6 +47,7 @@
 #include "lwip/prot/dhcp.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include "sk_platform.h"
 #include "sk_settings.h"
 #include "sk_setup.h"
 
@@ -57,8 +58,7 @@ static const char *TAG = "sk_wifi";
 #define BIT_STA_STARTED BIT1
 #define NVS_NS          "sk_wifi"
 #define SCAN_RECORDS    32  /* Treffer je Einzelsuche */
-#define SCAN_GROUP      2   /* Kanäle am Stück bei offenem Hotspot (ESP-IDF empfiehlt bis 4) */
-#define SCAN_PAUSE_MS   150 /* danach so lange auf dem Hotspot-Kanal bleiben (ESP-IDF: 120) */
+#define SCAN_CHANNELS   13  /* bei offenem Hotspot einzeln, siehe drv_scan */
 static sk_wifi_web_t s_web; /* Schriften und Haken der App (sk_wifi_start) */
 #define SK_BOOT_RETRIES 2          /* Neustarts, wenn der Coprozessor nicht hochkommt */
 #define SK_BOOT_MAGIC   0x534B5746u /* „SKWF“: Zähler unten ist gültig */
@@ -76,6 +76,12 @@ static esp_netif_t *s_ap_netif;
 static char s_id[5];               /* „AB12“ aus der MAC: Name des Hotspots */
 static volatile bool s_own_leave;  /* wir trennen selbst: nächstes „Verlassen“ ist kein Fehler */
 static volatile bool s_sta_busy;   /* Station verbindet gerade oder ist verbunden */
+/* Nach eigenem Trennen und Verbinden meldet der Treiber oft zusätzlich „Station verlässt das Netz“ (Grund 36), auch
+ * ohne Verbindung und bis zu zweimal. Als Fehlschlag gezählt, verlängerte das die Pausen, und „Netz nicht gefunden“
+ * kam nie mehrmals hintereinander. Kurz nach einem eigenen Aufruf zählt diese Meldung deshalb nicht; das Ergebnis des
+ * Versuchs kommt danach noch. */
+static volatile uint32_t s_own_call_t;
+#define OWN_LEAVE_MS 3000
 static esp_netif_t *s_sta_netif;
 static volatile bool s_ap_on;
 static int s_phones;               /* Handys im Hotspot */
@@ -326,6 +332,14 @@ static void on_sta_connected(void *arg, esp_event_base_t base, int32_t id, void 
     if (use && esp_netif_tcpip_exec(lease_apply, NULL) == ESP_OK) ESP_LOGI(TAG, "Adresse wie zuletzt, Router bestätigt noch");
 }
 
+/* Selbst trennen: Die Meldung danach ist kein Fehler. Ohne laufende Verbindung kommt meist keine. */
+static void leave(void)
+{
+    s_own_leave = s_sta_busy;
+    s_own_call_t = sk_now_ms();
+    esp_wifi_disconnect();
+}
+
 static void drv_connect(const sk_wifi_creds_t *c)
 {
     wifi_config_t cfg = {0};
@@ -338,10 +352,7 @@ static void drv_connect(const sk_wifi_creds_t *c)
      * Sonos brauchte dann bis zu 2 s (19.12.). */
     cfg.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
     cfg.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
-    /* Läuft ein Versuch oder eine Verbindung, meldet das Trennen gleich „verlassen“: kein Fehler.
-     * Ohne laufende Verbindung kommt keine Meldung, dann darf auch nichts erwartet werden. */
-    s_own_leave = s_sta_busy;
-    esp_wifi_disconnect();
+    leave();
     /* Stärksten Access Point selbst wählen und fest vorgeben. Nicht bei offenem Hotspot: Die Suche über
      * alle Kanäle ließe das Handy herausfallen (dann wie bisher der Treiber). */
     uint8_t bssid[6];
@@ -367,6 +378,7 @@ static void drv_connect(const sk_wifi_creds_t *c)
     }
     esp_err_t err = esp_wifi_set_config(WIFI_IF_STA, &cfg);
     sk_wipe(&cfg, sizeof cfg); /* Kopie des Passworts auf dem Stack löschen */
+    s_own_call_t = sk_now_ms();
     if (err == ESP_OK) err = esp_wifi_connect();
     if (err == ESP_OK) s_sta_busy = true;
     if (err != ESP_OK) {
@@ -377,8 +389,7 @@ static void drv_connect(const sk_wifi_creds_t *c)
 
 static void drv_sta_stop(void)
 {
-    s_own_leave = s_sta_busy;
-    esp_wifi_disconnect();
+    leave();
 }
 
 /* Für die Anzeige nach dem Verbinden: eigene Adresse und Signalstärke */
@@ -466,17 +477,13 @@ static void drv_ap_close(void)
 }
 
 /* Eine Suche (blockierend) mit cfg; Treffer an out[0..n) anhängen, gleiche Namen nur einmal (stärkstes
- * Signal). Gibt die neue Anzahl zurück oder -1 bei Fehler. */
+ * Signal). Gibt die neue Anzahl zurück oder SK_SCAN_FAIL. */
 static int scan_into(const wifi_scan_config_t *cfg, sk_scan_entry_t *out, int n, int max)
 {
     esp_err_t err = esp_wifi_scan_start(cfg, true);
-    if (err == ESP_ERR_WIFI_STATE) { /* gerade mitten im Verbinden: kurz warten, einmal wiederholen */
-        vTaskDelay(pdMS_TO_TICKS(1500));
-        err = esp_wifi_scan_start(cfg, true);
-    }
-    if (err != ESP_OK) {
+    if (err != ESP_OK) { /* ESP_ERR_WIFI_STATE: gerade mitten im Verbinden, sk_net versucht es gleich wieder */
         ESP_LOGW(TAG, "Netzsuche: %s", esp_err_to_name(err));
-        return -1;
+        return SK_SCAN_FAIL;
     }
     uint16_t cnt = SCAN_RECORDS;
     wifi_ap_record_t *rec = calloc(cnt, sizeof *rec);
@@ -504,27 +511,18 @@ static int scan_into(const wifi_scan_config_t *cfg, sk_scan_entry_t *out, int n,
     return n;
 }
 
-static int drv_scan(sk_scan_entry_t *out, int max)
+/* Hotspot zu: alle Kanäle am Stück. Hotspot offen: je Teil ein Kanal, sonst bliebe er sekundenlang ohne Beacons
+ * und das Handy flöge heraus (wie die Einrichtung von ESP-IDF, „group_channels“). Die Pausen macht sk_net. */
+static int drv_scan(int part, sk_scan_entry_t *out, int n, int max)
 {
     wifi_scan_config_t cfg = {.show_hidden = false};
-    int n = 0;
-    if (!s_ap_on) {
-        n = scan_into(&cfg, out, 0, max);
-    } else {
-        /* Hotspot offen: Alle Kanäle am Stück lassen ihn sekundenlang ohne Beacons, das Handy fliegt raus.
-         * Deshalb wie die Einrichtung von ESP-IDF (wifi_provisioning, „group_channels“): Kanal für Kanal,
-         * nach je SCAN_GROUP Kanälen eine Pause auf dem Hotspot-Kanal. */
+    if (part >= (s_ap_on ? SCAN_CHANNELS : 1)) return SK_SCAN_END;
+    if (s_ap_on) {
         cfg.scan_time.active.min = 30;
         cfg.scan_time.active.max = 80;
-        for (int ch = 1; ch <= 13 && n >= 0; ch++) {
-            cfg.channel = (uint8_t)ch;
-            n = scan_into(&cfg, out, n, max);
-            if (ch % SCAN_GROUP == 0) vTaskDelay(pdMS_TO_TICKS(SCAN_PAUSE_MS));
-        }
+        cfg.channel = (uint8_t)(part + 1);
     }
-    if (n < 0) return 0;
-    ESP_LOGI(TAG, "Netzsuche: %d Netze%s", n, s_ap_on ? " (Kanal für Kanal)" : "");
-    return n;
+    return scan_into(&cfg, out, n, max);
 }
 
 static void drv_random(uint8_t *out, size_t n)
@@ -704,11 +702,16 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         sk_net_event(SK_EV_ASSOCIATED, 0);
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         const wifi_event_sta_disconnected_t *d = data;
+        if (d->reason == WIFI_REASON_STA_LEAVING && !s_own_leave && !(xEventGroupGetBits(s_events) & BIT_CONNECTED) &&
+            sk_now_ms() - s_own_call_t < OWN_LEAVE_MS) {
+            return; /* siehe s_own_call_t */
+        }
         xEventGroupClearBits(s_events, BIT_CONNECTED);
         s_sta_busy = false;
         sk_net_err_t err = map_reason(d->reason);
-        if (d->reason == WIFI_REASON_ASSOC_LEAVE && s_own_leave) {
+        if ((d->reason == WIFI_REASON_ASSOC_LEAVE || d->reason == WIFI_REASON_STA_LEAVING) && s_own_leave) {
             s_own_leave = false;
+            err = SK_NET_ERR_NONE;
         } else if (err == SK_NET_ERR_NONE) {
             err = SK_NET_ERR_TIMEOUT; /* „verlassen“, ohne dass wir es wollten */
         }

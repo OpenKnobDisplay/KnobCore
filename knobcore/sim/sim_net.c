@@ -29,6 +29,7 @@
 static bool s_setup_mode;
 static sk_wifi_creds_t s_store; /* „gespeichert“, nur im RAM */
 static bool s_has_store;
+static bool s_ap_on;
 static volatile unsigned s_gen; /* jede neue Aktion macht ältere Rückmeldungen ungültig */
 static void *s_font[2];
 static size_t s_font_len[2];
@@ -139,19 +140,27 @@ static bool drv_ap_open(const char *ssid, const char *pass, uint8_t ip[4])
     ip[0] = 127, ip[1] = 0, ip[2] = 0, ip[3] = 1;
     printf("[sim-wlan] Hotspot „%s“ (gespielt); Seite: http://127.0.0.1:%d/\n", ssid, SIM_NET_HTTP_PORT);
     later(8000, SK_EV_PHONE, 1, false, true); /* ein Handy kommt dazu */
+    s_ap_on = true;
     return true;
 }
 
 static void drv_ap_close(void)
 {
+    s_ap_on = false;
     printf("[sim-wlan] Hotspot geschlossen\n");
 }
 
-static int drv_scan(sk_scan_entry_t *out, int max)
+static int drv_scan(int part, sk_scan_entry_t *out, int n, int max)
 {
-    sk_sleep_ms(1200); /* Suche dauert auch am Gerät etwas */
-    int n = 0;
-    for (size_t i = 0; i < sizeof NETS / sizeof NETS[0] && n < max; i++) out[n++] = NETS[i];
+    if (!s_ap_on) { /* Hotspot noch zu: alles am Stück */
+        if (part > 0) return SK_SCAN_END;
+        sk_sleep_ms(1200);
+        for (size_t i = 0; i < sizeof NETS / sizeof NETS[0] && n < max; i++) out[n++] = NETS[i];
+        return n;
+    }
+    if (part >= 13) return SK_SCAN_END;
+    sk_sleep_ms(100); /* wie am Gerät: ein Kanal je Teil, die Netze liegen verstreut */
+    if (part % 3 == 0 && (size_t)part / 3 < sizeof NETS / sizeof NETS[0] && n < max) out[n++] = NETS[part / 3];
     return n;
 }
 

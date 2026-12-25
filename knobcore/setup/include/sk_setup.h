@@ -142,6 +142,7 @@ typedef enum {
     SK_EV_TICK,          /* regelmäßig, für Zeitgrenzen */
     SK_EV_PAUSE,         /* Standby: Funk aus (nur aus „verbunden“/„verbindet“) */
     SK_EV_RESUME,        /* Wecken: Funk an, gespeichertes WLAN verbinden */
+    SK_EV_PRESENT,       /* arg: 1 = Gerät wird benutzt, 0 = Standby (Einrichtung nicht von selbst öffnen) */
 } sk_net_ev_kind_t;
 
 typedef struct {
@@ -166,6 +167,11 @@ typedef struct {
 #define SK_NET_TEST_TRIES    2     /* Versuche mit neuen Daten, bevor ein Fehler gemeldet wird */
 #define SK_NET_DONE_MS       6000  /* Erfolg so lange zeigen, dann Hotspot zu */
 #define SK_NET_AUTO_SETUP_MS 90000 /* gespeichertes WLAN so lange erfolglos: Hotspot zusätzlich öffnen */
+/* Netz gar nicht zu sehen (anderer Ort, neuer Router): viel früher. Mehrere Suchen, weil eine einzelne einen
+ * schwachen Router übersehen kann. */
+#define SK_NET_MISSING_TRIES 3
+#define SK_NET_MISSING_MS    8000
+#define SK_NET_LEAVE_MS      30000 /* Standby: Hotspot so lange nach dem letzten Handy schließen */
 #define SK_NET_RETRY_MIN_MS  1000  /* Pausen zwischen Versuchen mit dem gespeicherten WLAN: 1, 2, 4 … 30 s */
 #define SK_NET_RETRY_MAX_MS  30000
 #define SK_NET_AP_RETRY_MS   5000  /* Hotspot ging nicht auf: so lange bis zum nächsten Versuch */
@@ -181,7 +187,12 @@ typedef struct {
     bool failing;           /* gespeichertes WLAN scheitert seit fail_since_ms */
     bool retry_pending;     /* nächster Versuch mit dem gespeicherten WLAN zu retry_at_ms */
     bool ap_retry_pending;  /* Hotspot erneut öffnen zu ap_retry_at_ms */
+    bool away;              /* Standby: niemand sieht das Display */
+    bool dismissed;         /* Nutzer hat abgebrochen: bis zur nächsten Verbindung nicht von selbst öffnen */
+    bool pause_wanted;      /* Standby will den Funk aus, die Einrichtung läuft aber noch */
+    int missing;            /* so oft hintereinander war das gespeicherte WLAN nicht zu finden */
     int phones;             /* Geräte im Hotspot */
+    uint32_t phone_ms;      /* letzte Änderung daran */
     int tries;              /* Versuche mit den neuen Daten */
     uint32_t since_ms;      /* Beginn des aktuellen Zustands */
     uint32_t fail_since_ms;
@@ -199,6 +210,9 @@ const char *sk_net_err_name(sk_net_err_t e);
 
 /* ------------------------------------------------------------------ Ablauf-Thread (sk_net.c) */
 
+#define SK_SCAN_FAIL (-1) /* Suche gerade nicht möglich (Funk verbindet): denselben Teil später erneut */
+#define SK_SCAN_END  (-2) /* es gibt keinen weiteren Teil */
+
 /** Plattform: führt die Aufträge aus. Alle Funktionen kehren schnell zurück (außer scan). */
 typedef struct {
     bool (*load)(sk_wifi_creds_t *c);            /* gespeicherte Daten lesen; false = keine */
@@ -209,7 +223,9 @@ typedef struct {
     /* Hotspot öffnen; ip bekommt die eigene Adresse im Hotspot */
     bool (*ap_open)(const char *ssid, const char *pass, uint8_t ip[4]);
     void (*ap_close)(void);
-    int (*scan)(sk_scan_entry_t *out, int max);  /* blockiert einige Sekunden; Anzahl */
+    /* Netze suchen, in Teilen 0, 1, 2 … (bei offenem Hotspot je ein Kanal, damit Handys verbunden bleiben).
+     * Hängt Treffer an out[0..n) an und liefert die neue Anzahl, SK_SCAN_FAIL oder SK_SCAN_END. */
+    int (*scan)(int part, sk_scan_entry_t *out, int n, int max);
     void (*random)(uint8_t *out, size_t n);      /* Zufall für das Hotspot-Passwort */
     const char *(*device_id)(void);              /* 4 Zeichen für „SoKnob-XXXX“ (z. B. aus der MAC) */
     bool (*link_info)(uint8_t ip[4], int8_t *rssi); /* verbunden: eigene IP, Signal in dBm (optional) */
@@ -241,11 +257,19 @@ void sk_net_forget(void);
  *  ohne Wirkung. Die Aktionen laufen im WLAN-Thread (der Neustart des Funkchips dauert einige Sekunden). */
 void sk_net_pause(bool pause);
 
+/** Wird das Gerät gerade benutzt? Im Standby geht die Einrichtung nicht von selbst auf, eine von selbst
+ *  geöffnete schließt wieder. */
+void sk_net_present(bool present);
+
 /** Neue Zugangsdaten von der Seite: werden kopiert und ausprobiert. false = gerade nicht möglich. */
 bool sk_net_submit(const sk_wifi_creds_t *c);
 
-/** Gefundene Netze (für die Seite); blockiert einige Sekunden. */
-int sk_net_scan(sk_scan_entry_t *out, int max);
+/** Bisher gefundene Netze (für die Seite), kehrt sofort zurück. busy: Suche läuft noch, die Liste kann wachsen.
+ *  Eine ältere Liste stößt von selbst eine neue Suche an. */
+int sk_net_scan(sk_scan_entry_t *out, int max, bool *busy);
+
+/** „Erneut suchen“: neue Suche im Hintergrund (läuft schon eine, passiert nichts). */
+void sk_net_rescan(void);
 
 /** Stand für Display und Seite. ap_pass nur fürs Display (QR-Code), nie an die Seite geben. */
 typedef struct {

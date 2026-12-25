@@ -15,6 +15,7 @@
 #include "ui_battery.h"
 #include "ui_start.h"
 #include "sk_night.h"
+#include "sk_setup.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -239,6 +240,7 @@ static void enter_sleep(int view, bool fade)
     if (!s_sleeping) {
         s_sleeping = true;
         if (s_mod->sleep) s_mod->sleep();
+        sk_net_present(false);
         update_power_save();
         /* Nicht sofort: sonst blitzt die Wiedergabe auf, während das Bild noch ausblendet (step_power) */
         s_home_pending = true;
@@ -310,6 +312,7 @@ bool ui_wake(void)
     }
     if (s_sleeping) {
         s_sleeping = false;
+        sk_net_present(true);
         update_power_save();
         s_sleep_view = 0;
         s_batt_until = (lv_tick_get() + BATT_SHOW_MS) | 1; /* Akkusymbol kurz zeigen */
@@ -452,12 +455,14 @@ void ui_power_state(ui_power_state_t *out)
 
 /* Modul wartet auf etwas, das man sehen soll: hell lassen, aber nicht endlos (Akku) */
 #define UI_KEEP_ON_MAX_MS (10 * 60 * 1000u)
+#define UI_SETUP_ON_MS    (2 * 60 * 1000u) /* WLAN-Einrichtung: Zeit, das Handy zu holen und den Code zu scannen */
 static bool keep_on(uint32_t now)
 {
     static bool was;
     const int32_t idle = (int32_t)(now - s_last_input);
-    const bool want = !s_sleeping && s_mod->keep_on && s_mod->keep_on();
-    const bool on = want && idle < (int32_t)UI_KEEP_ON_MAX_MS;
+    const bool mod = s_mod->keep_on && s_mod->keep_on();
+    const bool want = !s_sleeping && (mod || scr_wifi_showing());
+    const bool on = want && idle < (int32_t)(mod ? UI_KEEP_ON_MAX_MS : UI_SETUP_ON_MS);
     if (was && !want && !s_sleeping) s_last_input = now; /* fertig: das Ergebnis nicht sofort dimmen */
     was = on;
     return on;

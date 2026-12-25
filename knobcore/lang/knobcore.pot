@@ -275,10 +275,6 @@ msgstr ""
 msgid "Grün"
 msgstr ""
 
-#: ui/scr_wifi.c
-msgid "Handy verbunden – Seite öffnet sich"
-msgstr ""
-
 #: ui/scr_opts.c
 msgid "Helligkeit"
 msgstr ""
@@ -461,6 +457,10 @@ msgstr ""
 
 #: ui/scr_opts.c
 msgid "Schlafmodus (USB)"
+msgstr ""
+
+#: ui/scr_wifi.c
+msgid "Seite öffnet sich am Handy"
 msgstr ""
 
 #: ui/scr_standby.c

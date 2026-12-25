@@ -6,7 +6,22 @@ All notable changes to KnobCore are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Wi-Fi setup opens by itself when the saved network cannot be found, after about 12 seconds instead of 90, and the
+  display says why. Only while the knob is in use: in standby the display stays off, and a setup nobody uses closes again.
+  "Cancel" keeps it closed until the network was back.
+
+### Changed
+- Setup page: networks are searched in the background, channel by channel, and the list fills while the search runs.
+  "Search again" can be tapped at any time.
+- While the Wi-Fi setup is open the display stays on for 2 minutes, enough to fetch the phone and scan the code.
+- `sk_net_driver_t.scan` now searches in parts; `sk_net_scan()` returns at once. New `sk_net_rescan()`, `sk_net_present()`.
+
 ### Fixed
+- Setup page showed no networks for up to 30 seconds: a search that failed because the radio was busy counted as "none".
+- Leaving messages of the Wi-Fi driver counted as failed attempts and made the pauses between attempts longer.
+- "Cancel" could be followed by the setup opening again right away.
+- On battery an open hotspot kept the radio on in standby.
 - With a rotated display the standby clock appeared upside down (or sideways) for a moment when waking up.
 
 ## [0.2.0] – 2026-12-24

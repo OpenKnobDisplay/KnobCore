@@ -366,6 +366,26 @@ static unsigned to_setup(sk_net_t *m, uint32_t now)
     return a;
 }
 
+/* Einrichtung von selbst öffnen? Nur solange jemand das Gerät benutzt und sie nicht gerade abgebrochen hat. */
+static bool auto_setup_due(const sk_net_t *m, uint32_t now)
+{
+    if (m->state != SK_NET_CONNECTING || !m->failing || m->away || m->dismissed) return false;
+    const uint32_t t = now - m->fail_since_ms;
+    return t >= SK_NET_AUTO_SETUP_MS || (m->missing >= SK_NET_MISSING_TRIES && t >= SK_NET_MISSING_MS);
+}
+
+/* Das gespeicherte WLAN wird weiter versucht, aber erst nach einer Weile: Das Handy soll in Ruhe in den Hotspot
+ * finden, jeder Versuch wechselt den Funkkanal. */
+static unsigned auto_setup(sk_net_t *m, uint32_t now)
+{
+    m->manual = false;
+    m->error = m->missing ? SK_NET_ERR_NOT_FOUND : SK_NET_ERR_NONE; /* Display: warum es aufgeht */
+    m->retry_pending = true;
+    m->retry_ms = SK_NET_RETRY_MAX_MS;
+    m->retry_at_ms = now + m->retry_ms;
+    return SK_ACT_STA_STOP | to_setup(m, now); /* ein laufender Versuch verhinderte die Netzsuche */
+}
+
 /* Hotspot schließen (falls offen) */
 static unsigned close_ap(sk_net_t *m)
 {
@@ -383,11 +403,27 @@ static unsigned close_ap_reconnect(sk_net_t *m, uint32_t now)
 {
     unsigned a = close_ap(m);
     if (!a) return 0;
+    m->error = SK_NET_ERR_NONE;
     m->sta_up = false;
     m->retry_pending = false;
     m->retry_ms = SK_NET_RETRY_MIN_MS;
     enter(m, SK_NET_CONNECTING, now);
     return a | SK_ACT_CONNECT_SAVED;
+}
+
+/* Funk aus. Eine offene Einrichtung endet; ohne gespeichertes WLAN geht sie beim Wecken wieder auf. */
+static unsigned pause_now(sk_net_t *m, uint32_t now)
+{
+    unsigned a = close_ap(m) | SK_ACT_STA_STOP | SK_ACT_RADIO_OFF;
+    m->pause_wanted = false;
+    m->sta_up = false;
+    m->failing = false;
+    m->missing = 0;
+    m->retry_pending = false;
+    m->ap_retry_pending = false;
+    m->error = SK_NET_ERR_NONE;
+    enter(m, SK_NET_PAUSED, now);
+    return a;
 }
 
 /* Ausprobieren gescheitert: zurück in die Einrichtung, gespeichertes WLAN später wieder versuchen */
@@ -425,6 +461,8 @@ unsigned sk_net_step(sk_net_t *m, const sk_net_ev_t *ev)
     case SK_EV_GOT_IP:
         m->sta_up = true;
         m->failing = false;
+        m->missing = 0;
+        m->dismissed = false;
         m->retry_pending = false;
         m->retry_ms = SK_NET_RETRY_MIN_MS;
         if (m->state == SK_NET_TESTING) {
@@ -464,7 +502,9 @@ unsigned sk_net_step(sk_net_t *m, const sk_net_ev_t *ev)
                 m->failing = true;
                 m->fail_since_ms = now;
             }
+            m->missing = ev->arg == SK_NET_ERR_NOT_FOUND ? m->missing + 1 : 0;
             plan_retry(m, now);
+            if (auto_setup_due(m, now)) a |= auto_setup(m, now);
         }
         break;
 
@@ -482,6 +522,8 @@ unsigned sk_net_step(sk_net_t *m, const sk_net_ev_t *ev)
     case SK_EV_START_SETUP:
         if (m->state == SK_NET_CONNECTING || m->state == SK_NET_CONNECTED) {
             m->error = SK_NET_ERR_NONE;
+            /* Mitten im Verbinden ist keine Netzsuche möglich: Versuch beenden */
+            if (m->state == SK_NET_CONNECTING) a |= SK_ACT_STA_STOP;
             a |= to_setup(m, now);
         }
         if (m->state == SK_NET_SETUP) m->manual = true;
@@ -491,6 +533,7 @@ unsigned sk_net_step(sk_net_t *m, const sk_net_ev_t *ev)
         if ((m->state != SK_NET_SETUP && m->state != SK_NET_TESTING) || !m->has_saved) break;
         if (m->state == SK_NET_TESTING) a |= SK_ACT_DROP_NEW;
         m->error = SK_NET_ERR_NONE;
+        m->dismissed = true;
         a |= close_ap_reconnect(m, now);
         if (!(a & SK_ACT_CONNECT_SAVED)) { /* Hotspot war schon zu */
             m->retry_pending = false;
@@ -515,6 +558,7 @@ unsigned sk_net_step(sk_net_t *m, const sk_net_ev_t *ev)
 
     case SK_EV_PHONE:
         m->phones = ev->arg > 0 ? ev->arg : 0;
+        m->phone_ms = now;
         break;
 
     case SK_EV_AP_FAILED:
@@ -524,19 +568,34 @@ unsigned sk_net_step(sk_net_t *m, const sk_net_ev_t *ev)
         break;
 
     case SK_EV_PAUSE:
-        if (m->state != SK_NET_CONNECTING && m->state != SK_NET_CONNECTED) break;
-        a |= SK_ACT_STA_STOP | SK_ACT_RADIO_OFF;
-        m->sta_up = false;
-        m->failing = false;
-        m->retry_pending = false;
-        enter(m, SK_NET_PAUSED, now);
+        if (m->state == SK_NET_OFF || m->state == SK_NET_PAUSED) break;
+        /* Einrichtung mit Handy im Hotspot nicht abbrechen: später (SK_EV_TICK) */
+        if (m->state == SK_NET_TESTING || m->state == SK_NET_DONE || (m->state == SK_NET_SETUP && m->phones > 0)) {
+            m->pause_wanted = true;
+            break;
+        }
+        a |= pause_now(m, now);
         break;
 
     case SK_EV_RESUME:
+        m->pause_wanted = false;
         if (m->state != SK_NET_PAUSED) break;
-        a |= SK_ACT_RADIO_ON | SK_ACT_CONNECT_SAVED;
+        a |= SK_ACT_RADIO_ON;
         m->retry_ms = SK_NET_RETRY_MIN_MS;
-        enter(m, SK_NET_CONNECTING, now);
+        if (m->has_saved) {
+            enter(m, SK_NET_CONNECTING, now);
+            a |= SK_ACT_CONNECT_SAVED;
+        } else {
+            a |= to_setup(m, now);
+        }
+        break;
+
+    case SK_EV_PRESENT:
+        m->away = ev->arg == 0;
+        /* Von selbst geöffnet und niemand schaut hin: Hotspot zu, nur noch das bekannte WLAN versuchen */
+        if (m->away && m->state == SK_NET_SETUP && !m->manual && m->has_saved && m->phones == 0) {
+            a |= close_ap_reconnect(m, now);
+        }
         break;
 
     case SK_EV_TICK:
@@ -562,9 +621,14 @@ unsigned sk_net_step(sk_net_t *m, const sk_net_ev_t *ev)
             }
         }
         /* Gespeichertes WLAN klappt lange nicht (Router aus, Passwort geändert): Hotspot dazu öffnen */
-        if (m->state == SK_NET_CONNECTING && m->failing && now - m->fail_since_ms >= SK_NET_AUTO_SETUP_MS) {
-            m->manual = false;
-            a |= to_setup(m, now);
+        if (auto_setup_due(m, now)) {
+            a &= ~SK_ACT_CONNECT_SAVED;
+            a |= auto_setup(m, now);
+        }
+        /* Standby wartet darauf, dass die Einrichtung fertig ist oder das Handy eine Weile weg */
+        if (m->pause_wanted && (m->state == SK_NET_CONNECTED || m->state == SK_NET_CONNECTING ||
+                                (m->state == SK_NET_SETUP && m->phones == 0 && now - m->phone_ms >= SK_NET_LEAVE_MS))) {
+            a = (a & ~(SK_ACT_CONNECT_SAVED | SK_ACT_AP_OPEN)) | pause_now(m, now);
         }
         break;
     }

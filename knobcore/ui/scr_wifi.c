@@ -188,7 +188,7 @@ bool scr_wifi_tick(uint32_t now)
             snprintf(line, sizeof line, "http://%u.%u.%u.%u/", s_st.ap_ip[0], s_st.ap_ip[1], s_st.ap_ip[2],
                      s_st.ap_ip[3]);
             set_qr(line);
-            ui_text(s_line1, TR("Handy verbunden – Seite öffnet sich"));
+            ui_text(s_line1, TR("Seite öffnet sich am Handy"));
             ui_text(s_line2, line);
         } else {
             char wifi[96];

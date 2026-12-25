@@ -9,7 +9,8 @@
  *   GET  /                 die Seite (web/setup.html, eingebettet)
  *   GET  /inter-*.ttf      Schrift wie am Gerät (falls übergeben)
  *   GET  /api/status       Zustand als JSON (ohne Passwörter)
- *   GET  /api/scan         gefundene Netze als JSON
+ *   GET  /api/scan         bisher gefundene Netze als JSON, „busy“: Suche läuft noch
+ *   POST /api/rescan       neue Suche anstoßen
  *   POST /api/connect      Formular ssid=…&pass=… → ausprobieren
  *   alles andere           Umleitung auf die Seite (so erkennen Handys das Captive Portal)
  * DNS: jede Frage nach einem Namen bekommt die eigene Adresse (sk_dns_answer).
@@ -111,15 +112,16 @@ static void api_status(int fd)
 static void api_scan(int fd)
 {
     sk_scan_entry_t *e = calloc(SK_SCAN_MAX, sizeof *e);
-    const size_t cap = SK_SCAN_MAX * (3 * SK_SSID_MAX + 48) + 8;
+    const size_t cap = SK_SCAN_MAX * (3 * SK_SSID_MAX + 48) + 32;
     char *json = malloc(cap);
     if (!e || !json) {
         free(e);
         free(json);
-        reply_json(fd, "503 Service Unavailable", "[]");
+        reply_json(fd, "503 Service Unavailable", "{\"busy\":true,\"nets\":[]}");
         return;
     }
-    int n = sk_net_scan(e, SK_SCAN_MAX);
+    bool busy;
+    int n = sk_net_scan(e, SK_SCAN_MAX, &busy);
     /* gleiche Namen (mehrere Router eines Netzes) nur einmal, mit dem stärksten Signal */
     for (int i = 0; i < n; i++) {
         for (int k = i + 1; k < n; k++) {
@@ -139,16 +141,17 @@ static void api_scan(int fd)
         }
         e[k + 1] = t;
     }
-    size_t o = 0;
-    json[o++] = '[';
+    size_t o = (size_t)snprintf(json, cap, "{\"busy\":%s,\"nets\":[", busy ? "true" : "false");
+    const size_t first = o;
     for (int i = 0; i < n; i++) {
         if (!e[i].ssid[0]) continue; /* versteckte Netze: „Anderes Netzwerk“ auf der Seite */
         char name[3 * SK_SSID_MAX + 8];
         sk_json_str(name, sizeof name, e[i].ssid);
-        o += (size_t)snprintf(json + o, cap - o - 2, "%s{\"ssid\":%s,\"rssi\":%d,\"lock\":%s}", o > 1 ? "," : "",
+        o += (size_t)snprintf(json + o, cap - o - 3, "%s{\"ssid\":%s,\"rssi\":%d,\"lock\":%s}", o > first ? "," : "",
                               name, e[i].rssi, e[i].secure ? "true" : "false");
     }
     json[o++] = ']';
+    json[o++] = '}';
     json[o] = 0;
     reply_json(fd, "200 OK", json);
     free(e);
@@ -218,6 +221,9 @@ static void serve(int fd)
         size_t body_len = len - req.head_len;
         if (body_len > req.content_length) body_len = req.content_length;
         api_connect(fd, buf + req.head_len, body_len);
+    } else if (!strcmp(req.method, "POST") && !strcmp(req.path, "/api/rescan")) {
+        sk_net_rescan();
+        reply_json(fd, "202 Accepted", "{\"ok\":true}");
     } else if (strcmp(req.method, "GET") != 0) {
         reply(fd, "405 Method Not Allowed", "text/plain", NULL, NULL, 0);
     } else if (!strcmp(req.path, "/") || !strcmp(req.path, "/index.html")) {
