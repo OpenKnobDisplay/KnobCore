@@ -14,6 +14,7 @@
  */
 #include "ui_apps.h"
 #include "ui_script.h"
+#include "ui_spin.h"
 #include "ui_start.h"
 #include "ui_core.h"
 
@@ -31,6 +32,7 @@
 #define ICON_FADE   0.80f /* Deckkraft der Nachbarn */
 #define EDGE        1.5f  /* so weit von der Mitte (in Symbolen) ist ein Symbol ganz ausgeblendet */
 #define GLIDE       13.0f /* wie schnell die Symbole zum Ziel gleiten (1/s) */
+#define SPIN_CLICK_MS 60  /* Schwung: Klicks der Haptik nicht dichter */
 #define AHEAD       2     /* so viele Apps darf schnelles Drehen den Symbolen höchstens vorauslaufen */
 #define NAME_CY     332   /* Name unter dem Symbol … */
 #define DOTS_CY     372   /* … und Punkte: wo in der Reihe */
@@ -62,6 +64,7 @@ static lv_obj_t *s_halo, *s_dots[UI_APPS_MAX + 1];
  * letzte App), in Ruhe liegen sie wieder in 0 … s_n−1. */
 static float s_pos;
 static int s_to;
+static ui_spin_t s_spin;  /* schnell gedreht: das Karussell läuft mit Schwung aus */
 static bool s_held;       /* der Finger zieht */
 static float s_held_pos;  /* s_pos beim Aufsetzen */
 static int s_zoom_app = -1;          /* Symbol, in das gezoomt wird (-1: kein Zoom) */
@@ -525,7 +528,17 @@ static void zoom_done(void)
 static void pick_tick(float dt)
 {
     if (lv_obj_is_hidden(s_pick)) return;
-    if (!s_held && s_pos != (float)s_to) {
+    if (s_spin.on) {
+        const uint32_t now = lv_tick_get();
+        s_pos = ui_spin_step(&s_spin, s_pos, dt, now);
+        s_to = (int)lroundf(s_pos);
+        if (wrap(s_to) != s_sel) { /* klickt an jedem Symbol, das durch die Mitte läuft */
+            static uint32_t click_t;
+            s_sel = wrap(s_to);
+            if (lv_tick_diff(now, click_t) >= SPIN_CLICK_MS) ui_haptic(0), click_t = now;
+        }
+        if (!s_spin.on) ui_haptic(1); /* steht */
+    } else if (!s_held && s_pos != (float)s_to) {
         s_pos += ((float)s_to - s_pos) * (1 - expf(-dt * GLIDE));
         if (fabsf((float)s_to - s_pos) < 0.004f) { /* angekommen: Zahlen klein halten, Lage bleibt gleich */
             s_to = wrap(s_to);
@@ -544,10 +557,34 @@ static void pick_tick(float dt)
     pick_layout();
 }
 
+/* Karussell anhalten, es rastet auf dem nächsten Symbol ein */
+static void spin_stop(void)
+{
+    if (!s_spin.on) return;
+    s_spin = (ui_spin_t){0};
+    s_to = (int)lroundf(s_pos);
+    s_sel = wrap(s_to);
+}
+
+/* Drehring: langsam je Raste eine App, schnell mit Schwung (ui_spin.h) */
+static void pick_move(int n);
+static void pick_turn(int n, uint32_t dt_ms)
+{
+    if (!endless() || s_zoom_app >= 0 || s_held) {
+        spin_stop();
+        pick_move(n);
+        return;
+    }
+    const bool was = s_spin.on;
+    if (!ui_spin_detent(&s_spin, n, dt_ms, lv_tick_get())) pick_move(n);
+    else if (was && !s_spin.on) s_to = (int)lroundf(s_pos), s_sel = wrap(s_to); /* gegengedreht */
+}
+
 /* n Apps weiter (Drehring, Tasten, Wischen) */
 static void pick_move(int n)
 {
     if (!n) return;
+    spin_stop(); /* Tasten mitten im Schwung */
     int to = s_to + n;
     if (!endless()) {
         to = to < 0 ? 0 : to >= s_n ? s_n - 1 : to;
@@ -576,6 +613,7 @@ static void pick_reset(void)
     s_to = s_sel;
     s_pos = (float)s_sel;
     s_held = false;
+    s_spin = (ui_spin_t){0};
 }
 
 /* App-Auswahl öffnen; aus einer App heraus zoomt sie aus deren Symbol heraus (animate) */
@@ -616,6 +654,7 @@ static void app_open(int i)
         if (!s_pick_open && s_apps[s_front]->show) s_apps[s_front]->show(false);
         lv_obj_set_hidden(s_box[s_front], true);
     }
+    s_spin = (ui_spin_t){0};
     s_front = i;
     s_sel = i;
     s_pick_open = false;
@@ -759,6 +798,7 @@ static void input_cb(lv_event_t *e)
         s_touch.down = true;
         s_touch.p0 = s_touch.last = p;
         s_touch.t0 = lv_tick_get();
+        if (s_pick_open) spin_stop();
     } else if (code == LV_EVENT_PRESSING && s_touch.down && !s_touch.done) {
         s_touch.last = p;
         int32_t dx = p.x - s_touch.p0.x, dy = p.y - s_touch.p0.y;
@@ -881,7 +921,7 @@ static void sw_detent(int n, uint32_t dt_ms)
     if (scr_actions_open_now() && !(front_app() && !is_settings(s_front))) {
         scr_actions_turn(n);
     } else if (s_pick_open) {
-        pick_move(n);
+        pick_turn(n, dt_ms);
     } else if (s_front >= 0 && s_apps[s_front]->detent) {
         s_apps[s_front]->detent(n, dt_ms);
     }
