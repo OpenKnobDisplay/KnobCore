@@ -268,6 +268,8 @@ bool ui_wake(void);
 /** Dasselbe für den Drehring (am Anfang von detent aufrufen): Der ganze Schwung weckt nur. false = Raste
  *  schlucken; erst wenn der Ring kurz geruht hat, verstellt er wieder etwas. */
 bool ui_wake_turn(void);
+/* Weckt ein kurzer Druck auf die Gehäusetaste? Im Standby, und kurz nachdem das Anheben geweckt hat. */
+bool ui_button_wakes(void);
 /** Schlafmodus (Standby): Uhr bzw. Display aus. */
 void ui_standby_enter(bool by_hold);
 bool ui_sleeping(void);

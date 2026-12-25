@@ -13,6 +13,11 @@ All notable changes to KnobCore are listed here. The format follows
 - Clock brightness is now set separately for USB and battery, like the clock itself. The present value applies to both.
 
 ### Changed
+- App switcher: one short press of the side button leads from an app to the clock and from the clock back to the app used
+  last; two short presses open the app picker.
+- Automatic power-off on battery is off by default, and a time saved by earlier versions is not kept: asleep the knob draws
+  little, and switched off it shows no clock. It can still be chosen in the settings.
+- A press right after picking the knob up no longer sends it back to standby.
 - Setup page: networks are searched in the background, channel by channel, and the list fills while the search runs.
   "Search again" can be tapped at any time.
 - While the Wi-Fi setup is open the display stays on for 2 minutes, enough to fetch the phone and scan the code.

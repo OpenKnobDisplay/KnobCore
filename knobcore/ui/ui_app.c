@@ -181,6 +181,10 @@ static uint32_t s_quiet_t; /* zuletzt Bedienung oder (mit Funk) Musik */
  * in den Standby und der Funkchip gleich wieder aus. */
 #define UI_LIFT_ONLY_MS 10000
 static bool s_lift_only; /* seit dem Wecken nur Bewegung, keine Bedienung */
+static uint32_t s_lift_t; /* wann das Anheben geweckt hat */
+/* Wer zum Drücken der Gehäusetaste das Gerät anfasst, weckt es oft schon damit. Der Druck gleich danach soll es
+ * nicht wieder schlafen legen, sondern gilt als Wecken. */
+#define UI_LIFT_BUTTON_MS 1500
 static void (*s_radio_off)(bool off);
 static bool s_saving_now;   /* update_power_save: gerade wird gespart */
 static uint32_t s_radio_t;  /* zuletzt nicht gespart */
@@ -294,7 +298,7 @@ void ui_input_motion(void)
 {
     if (!ui_motion_wanted()) return;
     const bool lift = s_sleeping || s_lift_only;
-    if (s_sleeping) s_sleep_view = 0;
+    if (s_sleeping) s_sleep_view = 0, s_lift_t = lv_tick_get();
     ui_wake();
     s_lift_only = lift;
 }
@@ -881,6 +885,11 @@ bool ui_init(const ui_config_t *cfg)
 
 /* ------------------------------------------------------------------ Gehäusetaste, Halten */
 
+bool ui_button_wakes(void)
+{
+    return s_sleeping || (s_lift_only && lv_tick_diff(lv_tick_get(), s_lift_t) < UI_LIFT_BUTTON_MS);
+}
+
 void ui_input_button(ui_btn_event_t ev)
 {
     if (ui_start_showing() && ev == UI_BTN_CLICK) return; /* Startbild: Halten (Ausschalten) geht weiter */
@@ -893,7 +902,7 @@ void ui_input_button(ui_btn_event_t ev)
     case UI_BTN_CLICK: /* wie beim Handy: Bildschirm aus bzw. ganz aufwecken */
         if (scr_actions_open_now()) {
             scr_actions_confirm(); /* Menü offen: Ring wählt, Taste bestätigt */
-        } else if (ui_sleeping()) {
+        } else if (ui_button_wakes()) {
             ui_wake();
             if (ui_sleeping()) ui_wake(); /* aus „Display aus“ nicht erst zur Uhr */
         } else {

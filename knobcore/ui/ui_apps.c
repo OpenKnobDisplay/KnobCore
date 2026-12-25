@@ -839,13 +839,26 @@ static void sw_poll(uint32_t now, float dt)
         if (s_apps[i]->poll) s_apps[i]->poll(now, dt);
 }
 
+#define DOUBLE_MS 400 /* von Loslassen zu Loslassen */
+static uint32_t s_click_t;
+static bool s_clicked;   /* ein Druck kam, der nächste könnte der zweite sein */
+static bool s_clock_due; /* einzelner Druck: zur Uhr, sobald kein zweiter mehr kommen kann */
+
 static void sw_tick(uint32_t now, float dt, bool awake)
 {
     bool own = s_pick_open || is_settings(s_front);
     for (int i = 0; i < s_n; i++) {
         if (s_apps[i]->tick) s_apps[i]->tick(now, dt, awake && !s_pick_open && i == s_front);
     }
-    if (!awake) return;
+    if (!awake) {
+        s_clock_due = false;
+        return;
+    }
+    if (s_clock_due && lv_tick_diff(now, s_click_t) >= DOUBLE_MS) {
+        s_clock_due = s_clicked = false;
+        ui_standby_enter(false);
+        return;
+    }
     pick_tick(dt);
     check_hold(now);
     scr_actions_tick(now);
@@ -977,22 +990,30 @@ static void sw_accent_changed(lv_color_t c)
         if (s_apps[i]->accent_changed) s_apps[i]->accent_changed(c);
 }
 
-/* Gehäusetaste: App → Auswahl, Auswahl → Uhr (Rahmen), Uhr → Auswahl */
+/* Gehäusetaste: Uhr → zuletzt genutzte App, sonst → Uhr; zweimal kurz: App-Auswahl. Wecken wirkt sofort (kommt
+ * ein zweiter Druck, folgt die Auswahl). Zur Uhr geht es erst, wenn kein zweiter Druck kam: Sonst schliefen die
+ * Apps kurz ein und bauten ihre Verbindungen neu auf. */
 static bool sw_button(int ev)
 {
-    if (ev != UI_BTN_CLICK) return false; /* Halten: Menü des Rahmens */
-    if (ui_sleeping()) {
-        /* Von der Uhr direkt in die App-Auswahl: Auswahl schon vor dem Wecken zeigen, damit
-         * die zuletzt genutzte App nicht kurz aufblitzt */
-        pick_open_ex(false);
+    const uint32_t now = lv_tick_get();
+    if (ev != UI_BTN_CLICK) { /* Halten: Menü des Rahmens */
+        s_clock_due = s_clicked = false;
+        return false;
+    }
+    const bool second = s_clicked && lv_tick_diff(now, s_click_t) < DOUBLE_MS;
+    s_clicked = !second;
+    s_click_t = now;
+    ui_haptic(1);
+    if (ui_button_wakes()) {
         ui_wake();
         if (ui_sleeping()) ui_wake(); /* aus „Display aus“ nicht erst zur Uhr */
-        ui_haptic(1);
-        return true;
+    } else if (!second) {
+        s_clock_due = true;
     }
-    if (s_pick_open) return false; /* Rahmen: Standby mit Uhr */
-    ui_haptic(1);
-    pick_open();
+    if (second) {
+        s_clock_due = false;
+        pick_open(); /* ist sie schon offen, bleibt sie es */
+    }
     return true;
 }
 
