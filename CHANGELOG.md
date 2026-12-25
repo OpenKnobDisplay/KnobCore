@@ -6,6 +6,8 @@ All notable changes to KnobCore are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] – 2026-12-25
+
 ### Added
 - Wi-Fi setup opens by itself when the saved network cannot be found, after about 12 seconds instead of 90, and the
   display says why. Only while the knob is in use: in standby the display stays off, and a setup nobody uses closes again.
