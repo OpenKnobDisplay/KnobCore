@@ -61,7 +61,8 @@ static const uint8_t *source(void)
 {
     const uint8_t *src = s_src && s_src->frost ? s_src->frost() : NULL;
     if (!src) {
-        lv_color_t acc = ui_accent();
+        /* Zielfarbe, nicht die gleitende: Sonst rechnet ein Farbwechsel (App öffnen) ein Dutzend Mal das ganze Bild neu */
+        lv_color_t acc = ui_accent_target();
         uint8_t col[3] = {(uint8_t)(acc.red / 16 * 16), (uint8_t)(acc.green / 16 * 16), (uint8_t)(acc.blue / 16 * 16)};
         int fs = UI_GLASS_FROST_SIZE(UI_D);
         if (!s_gradient) s_gradient = malloc((size_t)fs * fs * 3);

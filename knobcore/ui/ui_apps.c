@@ -465,7 +465,8 @@ static void pick_layout(void)
     float e = ui_ease_in_out(s_zoom);  /* Zoom-Fortschritt */
     float rest = 1 - clamp01(e * 2.2f); /* alles außer dem gezoomten Symbol blendet weg */
     float in = ui_ease_out(s_intro);
-    bool glass = ui_glass_backdrop_img(s_pick_bg);
+    /* beim Zoom bleibt der Hintergrund stehen: Er gehört zur Auswahl, die App darunter hat schon ihre Farbe */
+    const bool glass = s_zoom_app >= 0 ? !lv_obj_is_hidden(s_pick_bg) : ui_glass_backdrop_img(s_pick_bg);
     lv_opa_t bg_opa = glass ? LV_OPA_TRANSP : LV_OPA_COVER; /* Hintergrund deckt: kein Schwarz darunter füllen */
     if (lv_obj_get_style_bg_opa(s_pick, 0) != bg_opa) lv_obj_set_style_bg_opa(s_pick, bg_opa, 0);
     for (int i = 0; i < s_n; i++) {
@@ -618,6 +619,7 @@ static void pick_open_ex(bool animate)
     }
     pick_reset();
     icons_build(); /* Design oder Glaseffekt geändert */
+    ui_glass_backdrop_img(s_pick_bg);
     lv_obj_set_hidden(s_pick, false);
     if (animate && s_front >= 0) {
         s_zoom_app = s_front;
