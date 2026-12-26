@@ -268,6 +268,10 @@ msgid "Glaseffekt"
 msgstr ""
 
 #: ui/scr_opts.c
+msgid "gleich voll"
+msgstr ""
+
+#: ui/scr_opts.c
 msgid "Groß"
 msgstr ""
 
@@ -405,6 +409,18 @@ msgstr ""
 
 #: ui/scr_opts.c
 msgid "Nie"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "noch etwa %d Min."
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "noch etwa %d Std."
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "noch etwa %d Tage"
 msgstr ""
 
 #: ui/scr_opts.c
@@ -573,6 +589,18 @@ msgstr ""
 
 #: ui/scr_opts.c
 msgid "Violett"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Voll geladen"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "voll in etwa %d Min."
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "voll in etwa %d:%02d Std."
 msgstr ""
 
 #: ui/scr_standby.c

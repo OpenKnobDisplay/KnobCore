@@ -8,12 +8,15 @@
  * examples/esp-idf/05_axp2101):
  *   0x00 Status 1: Bit 5 USB-Spannung gut, Bit 3 Akku erkannt
  *   0x01 Status 2: Bit 6..5 Richtung (1 = lädt, 2 = entlädt, 0 = Ruhe)
+ *                  Bit 2..0 Ladephase (0 schwach, 1 Vorladen, 2 konstanter Strom, 3 konstante Spannung, 4 fertig, 5 lädt nicht)
  *   0x03 Chip-Kennung (0x47 oder 0x4A)
  *   0x10 Bit 0: ausschalten
  *   0x27 Einschalttaste (gelesen 19.12.: 0x14 = ein nach 128 ms, aus nach 6 s, „lang“ ab 1,5 s)
  *   0x30 Messwandler (ADC) je Kanal ein: Bit 0 Akkuspannung, Bit 3 Systemspannung
  *   0x34/0x35 Akkuspannung in mV (oberes Byte nur Bit 4..0; wie examples/esp-idf/05_axp2101)
  *   0x3A/0x3B Systemspannung in mV (oberes Byte Bit 5..0)
+ *   0x61..0x64 Laden: Vorladestrom, Ladestrom, Endstrom, Ladespannung (nur gelesen, fürs Log); 0x16 Bit 2..0 Grenze am USB
+ *   Einen Strom misst der Chip nicht, auch keine Restzeit: beides schätzt ui_estimate.c.
  *   0xA4 Ladestand in % (Ladezustandsschätzung des Chips, „Fuel Gauge“)
  *   0x18 Bit 3 Schätzung ein, 0x68 Bit 0 Akkuerkennung ein (beim Start gesetzt, wie die Werks-Firmware)
  *
@@ -40,9 +43,13 @@ static const char *TAG = "sk_power";
 #define REG_VSYS       0x3A
 #define REG_BAT_DET    0x68
 #define REG_PERCENT    0xA4
+#define REG_USB_LIMIT  0x16
+#define REG_CHARGE     0x61
+#define PHASE_DONE     4
 
 static i2c_master_dev_handle_t s_dev;
 static ui_battery_t s_last;
+static int s_phase = -1;
 static bool s_logged;
 
 static esp_err_t rd(uint8_t reg, uint8_t *buf, size_t n)
@@ -88,6 +95,12 @@ esp_err_t sk_power_init(void)
         ESP_LOGW(TAG, "AXP2101: Spannungsmessung nicht eingeschaltet");
     }
     ESP_LOGI(TAG, "AXP2101 gefunden (Kennung 0x%02x)", id);
+    uint8_t ch[4], lim;
+    if (rd(REG_CHARGE, ch, sizeof ch) == ESP_OK && rd(REG_USB_LIMIT, &lim, 1) == ESP_OK) {
+        const int i = ch[1] & 0x1F; /* bis Stufe 8 je 25 mA, darüber je 100 mA */
+        ESP_LOGI(TAG, "Laden: %d mA (Register 61..64: %02x %02x %02x %02x, 16: %02x)", i <= 8 ? 25 * i : 200 + 100 * (i - 8),
+                 ch[0], ch[1], ch[2], ch[3], lim);
+    }
     return ESP_OK;
 }
 
@@ -113,6 +126,11 @@ bool sk_power_read(ui_battery_t *out)
     out->usb = st[0] & (1 << 5);
     out->charging = ((st[1] >> 5) & 0x03) == 1;
     out->percent = pct > 100 ? 100 : pct;
+    out->full = out->usb && (st[1] & 0x07) == PHASE_DONE;
+    if (out->usb && (st[1] & 0x07) != s_phase) { /* für die Ladekurve: wann der Regler umschaltet */
+        s_phase = st[1] & 0x07;
+        ESP_LOGI(TAG, "Ladephase %d bei %d %%", s_phase, pct);
+    }
     /* Log nur bei Wechsel (USB, Akku, Laden) oder je 10 % */
     if (!s_logged || out->present != s_last.present || out->usb != s_last.usb ||
         out->charging != s_last.charging || out->percent / 10 != s_last.percent / 10) {

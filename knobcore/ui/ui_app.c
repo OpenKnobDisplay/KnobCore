@@ -13,6 +13,7 @@
 #include "ui_module.h"
 #include "ui_script.h"
 #include "ui_battery.h"
+#include "ui_estimate.h"
 #include "ui_start.h"
 #include "sk_night.h"
 #include "sk_setup.h"
@@ -646,6 +647,13 @@ static void step_battery(uint32_t now)
         if (was != s_on_battery && !s_sleeping) {
             s_last_input = now;
             s_dimmed = false;
+        }
+        static ui_estimate_use_t use; /* Bedienzeit am Akku, für die Restlaufzeit in den Einstellungen */
+        const int use_min = ui_estimate_use(&use, now, s_on_battery, !s_sleeping, ui_cfg.use_min);
+        if (use_min >= 0) {
+            printf("[ui] Bedienung am Akku: %d min je Tag (vorher %d)\n", use_min, ui_cfg.use_min);
+            ui_cfg.use_min = use_min;
+            ui_settings_save();
         }
         update_power_save();
         s_batt_percent = ok && b.present ? b.percent : 100;

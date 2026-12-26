@@ -20,6 +20,7 @@
  * SAVE_DELAY_MS nach der letzten Änderung: Drehen an einem Wert schreibt so nicht bei jeder Raste.
  */
 #include "ui_core.h"
+#include "ui_estimate.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -44,6 +45,7 @@ ui_settings_t ui_cfg = {
     .design = 1, /* Glas-Design als Vorgabe (Emulator: classic) */
     .accent = 0,
     .lift_wake = 1,
+    .use_min = UI_EST_USE_MIN,
     .debug = 0,
 };
 
@@ -115,6 +117,7 @@ static const ui_settings_int_t FIELDS[] = {
     {"accent", &ui_cfg.accent},
     {"text_size", &ui_cfg.text_size},
     {"lift_wake", &ui_cfg.lift_wake},
+    {"use_min", &ui_cfg.use_min},
     {"debug", &ui_cfg.debug},
 };
 

@@ -237,6 +237,7 @@ static void usage(const knob_sim_app_t *app)
     puts("  --setup                        WLAN-Einrichtung durchspielen (gespielt, Seite unter\n"
          "                                 http://127.0.0.1:8080/)\n"
          "  --battery PROZENT              Akkubetrieb spielen (Akkusymbol oben, ab 10 % Warnung)\n"
+         "  --charge PROZENT               Laden am USB spielen (100 = voll)\n"
          "  --settings DATEI               Einstellungen (Standard ~/.config/<app>/settings.ini)\n"
          "Tests:\n"
          "  --shot DATEI.png [--after MS]  Bildschirmfoto speichern und beenden (Standard 1500 ms)\n"
@@ -250,10 +251,12 @@ static void usage(const knob_sim_app_t *app)
 
 /* --battery: Akkubetrieb ohne USB spielen (am Gerät liefert das sk_power.c) */
 static int s_battery = -1;
+static bool s_charge; /* --charge: am USB, lädt (100 % = voll) */
 
 static bool sim_battery(ui_battery_t *out)
 {
-    *out = (ui_battery_t){.present = true, .usb = false, .charging = false, .percent = s_battery};
+    *out = (ui_battery_t){.present = true, .usb = s_charge, .charging = s_charge && s_battery < 100, .percent = s_battery,
+                          .full = s_charge && s_battery >= 100};
     return true;
 }
 
@@ -290,6 +293,9 @@ int knob_sim_run(int argc, char **argv, const knob_sim_app_t *app)
             settings = argv[++i];
         } else if (!strcmp(argv[i], "--battery") && i + 1 < argc) {
             s_battery = atoi(argv[++i]);
+        } else if (!strcmp(argv[i], "--charge") && i + 1 < argc) {
+            s_battery = atoi(argv[++i]);
+            s_charge = true;
         } else if (!strcmp(argv[i], "--setup")) {
             wifi_setup = true;
         } else {

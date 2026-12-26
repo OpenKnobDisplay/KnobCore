@@ -268,6 +268,10 @@ msgid "Glaseffekt"
 msgstr "Glass effect"
 
 #: ui/scr_opts.c
+msgid "gleich voll"
+msgstr "almost full"
+
+#: ui/scr_opts.c
 msgid "Groß"
 msgstr "Large"
 
@@ -406,6 +410,18 @@ msgstr "Do not switch off"
 #: ui/scr_opts.c
 msgid "Nie"
 msgstr "Never"
+
+#: ui/scr_opts.c
+msgid "noch etwa %d Min."
+msgstr "about %d min left"
+
+#: ui/scr_opts.c
+msgid "noch etwa %d Std."
+msgstr "about %d h left"
+
+#: ui/scr_opts.c
+msgid "noch etwa %d Tage"
+msgstr "about %d days left"
 
 #: ui/scr_opts.c
 msgid "Normal"
@@ -574,6 +590,18 @@ msgstr "Version"
 #: ui/scr_opts.c
 msgid "Violett"
 msgstr "Violet"
+
+#: ui/scr_opts.c
+msgid "Voll geladen"
+msgstr "Fully charged"
+
+#: ui/scr_opts.c
+msgid "voll in etwa %d Min."
+msgstr "full in about %d min"
+
+#: ui/scr_opts.c
+msgid "voll in etwa %d:%02d Std."
+msgstr "full in about %d:%02d h"
 
 #: ui/scr_standby.c
 msgid "Vorschau · Tippen beendet"

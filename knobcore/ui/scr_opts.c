@@ -14,6 +14,7 @@
  */
 #include "sk_setup.h"
 #include "ui_battery.h"
+#include "ui_estimate.h"
 #include "ui_core.h"
 #include "ui_module.h"
 
@@ -26,7 +27,7 @@
 
 static lv_obj_t *s_root, *s_spinner, *s_empty, *s_hint;
 static ui_glass_t s_card; /* Glas: Karte hinter dem gewählten Wert (steht fest, die Werte gleiten hindurch) */
-static lv_obj_t *s_label, *s_value;                         /* gewählter Wert */
+static lv_obj_t *s_label, *s_value, *s_note;                         /* gewählter Wert */
 static lv_obj_t *s_track, *s_fill, *s_knob, *s_zero;        /* Regler */
 static lv_obj_t *s_switch, *s_switch_knob;                  /* Schalter */
 static lv_obj_t *s_choice[8];                               /* Auswahlpunkte */
@@ -75,18 +76,52 @@ static bool battery_seen(void)
     return seen;
 }
 
-/* Akku für die Anzeige: Ladestand und Zustand in einer Zahl, damit ein Wechsel neu zeichnet */
+/* Schätzung zum Akku in Minuten: am Akku die Restlaufzeit mit den aktuellen Einstellungen, am USB die Zeit bis voll */
+static int battery_minutes(ui_battery_mode_t mode, int percent)
+{
+    if (mode == UI_BATT_CHARGING) return ui_estimate_charge(percent);
+    if (mode != UI_BATT_DISCHARGING) return 0;
+    const ui_estimate_cfg_t c = {
+        .brightness = ui_cfg.brightness_battery,
+        .clock = ui_cfg.standby_battery != STANDBY_OFF,
+        .clock_brightness = ui_cfg.standby_brightness_battery,
+        .night_dark = ui_cfg.night_dark,
+        .never_sleeps = !ui_cfg.sleep_battery,
+        .use_min = ui_cfg.use_min,
+    };
+    return ui_estimate_runtime(percent, &c);
+}
+
+/* Akku für die Anzeige: Zustand und Ladestand in einer Zahl, damit ein Wechsel neu zeichnet. Die Schätzung hängt nur
+ * davon und von den Einstellungen ab. */
 static int battery_value(void)
 {
     ui_battery_t b;
     bool ok = ui_battery_last(&b);
-    return (int)ui_battery_mode(&b, ok) * 1000 + ui_battery_percent(&b);
+    const ui_battery_mode_t mode = ui_battery_mode(&b, ok);
+    return (mode == UI_BATT_USB && b.full ? 10000 : 0) + (int)mode * 1000 + ui_battery_percent(&b);
+}
+
+/* Zweite Zeile unter dem Ladestand; leer = nichts zu sagen */
+static void battery_note(int v, char *buf, size_t n)
+{
+    const ui_battery_mode_t mode = (ui_battery_mode_t)(v / 1000 % 10);
+    const int min = battery_minutes(mode, v % 1000);
+    buf[0] = 0;
+    if (v >= 10000) snprintf(buf, n, "%s", TR("Voll geladen"));
+    else if (mode == UI_BATT_CHARGING && min <= 5) snprintf(buf, n, "%s", TR("gleich voll"));
+    else if (mode == UI_BATT_CHARGING && min < 60) snprintf(buf, n, TR("voll in etwa %d Min."), min);
+    else if (mode == UI_BATT_CHARGING) snprintf(buf, n, TR("voll in etwa %d:%02d Std."), min / 60, min % 60);
+    else if (mode != UI_BATT_DISCHARGING || !min) return;
+    else if (min < 60) snprintf(buf, n, TR("noch etwa %d Min."), min);
+    else if (min < 48 * 60) snprintf(buf, n, TR("noch etwa %d Std."), min / 60);
+    else snprintf(buf, n, TR("noch etwa %d Tage"), min / (24 * 60));
 }
 
 static void battery_text(int v, char *buf, size_t n)
 {
     int p = v % 1000;
-    switch ((ui_battery_mode_t)(v / 1000)) {
+    switch ((ui_battery_mode_t)(v / 1000 % 10)) {
     case UI_BATT_NONE: snprintf(buf, n, "%s", TR("Kein Akku")); break;
     case UI_BATT_DISCHARGING: snprintf(buf, n, TR("%d %%"), p); break;
     case UI_BATT_CHARGING: snprintf(buf, n, TR("%d %% · lädt"), p); break;
@@ -466,6 +501,7 @@ void scr_opts_create(lv_obj_t *parent)
     for (int i = 0; i < ROW_POOL; i++) s_rows[i] = ui_label(s_root, 17, UI_FONT_REGULAR, UI_COL_LIGHT);
     s_label = ui_label(s_root, 19, UI_FONT_SEMIBOLD, UI_COL_WHITE); /* weiß: grau war auf Glas und hellen Covern schlecht lesbar */
     s_value = ui_label(s_root, 38, UI_FONT_SEMIBOLD, UI_COL_WHITE);
+    s_note = ui_label(s_root, 17, UI_FONT_REGULAR, UI_COL_LIGHT);
     s_track = ui_plain(s_root);
     lv_obj_set_style_bg_color(s_track, UI_COL_TRACK, 0);
     lv_obj_set_style_bg_opa(s_track, LV_OPA_COVER, 0);
@@ -524,7 +560,7 @@ void scr_opts_hide(void)
 
 static void hide_selected(void)
 {
-    lv_obj_t *objs[] = {s_label, s_value, s_track, s_fill, s_knob, s_zero, s_switch, s_edit_arc[0], s_edit_arc[1]};
+    lv_obj_t *objs[] = {s_label, s_value, s_note, s_track, s_fill, s_knob, s_zero, s_switch, s_edit_arc[0], s_edit_arc[1]};
     for (size_t i = 0; i < sizeof objs / sizeof objs[0]; i++) ui_vis(objs[i], true);
     for (int i = 0; i < 8; i++) ui_vis(s_choice[i], true);
 }
@@ -602,6 +638,12 @@ void scr_opts_render(const char *title, const char *subtitle, const char *key, c
             ui_text(s_value, buf);
             ui_label_center(s_value, iy - 14, 42, false);
             ui_color(s_value, editing ? UI_COL_ACCENT : UI_COL_WHITE);
+            if (o->id == O_BATTERY) {
+                battery_note(v, buf, sizeof buf);
+                ui_vis(s_note, !buf[0]);
+                ui_text(s_note, buf);
+                ui_label_center(s_note, iy + 31, 42, false);
+            }
             if (o->kind == OPT_RANGE) {
                 slider(iy + 30, v, o->vmin, o->vmax, editing);
             } else if (o->kind == OPT_BOOL) {

@@ -27,6 +27,7 @@ typedef struct {
     bool usb;      /* USB-Strom liegt an */
     bool charging; /* lädt gerade */
     int percent;   /* Ladestand 0–100 (Schätzung des Chips) */
+    bool full;     /* Laden beendet, Akku voll (meldet der Laderegler) */
 } ui_battery_t;
 
 /** Update über WLAN (OTA), Zustand für die Einstellung „Update“. */

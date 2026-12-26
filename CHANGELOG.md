@@ -7,6 +7,8 @@ All notable changes to KnobCore are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- Settings, “Battery”: a rough estimate of the remaining time (based on the current settings and the daily use counted on
+  the device) and, on USB, of the time until the battery is full.
 - App picker: apps can bring a finished picture as icon (`icon_full`, `ui_apps_icon_image`, made from an SVG with
   `knobcore/tools/icon.py`). The settings app has a new icon: a fine glass gear on a glowing background.
 - Start screen: a soft glow behind the dial grows with the progress and moves slowly, in the color of the app and two

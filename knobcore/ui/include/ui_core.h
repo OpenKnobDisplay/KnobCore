@@ -161,6 +161,7 @@ typedef struct {
     int design;        /* 0 Klassisch, 1 Glas */
     int glass_level;   /* Glaseffekt: 0 Dezent, 1 Normal, 2 Kräftig (ui_glass_set_level) */
     int accent;        /* 0 aus Cover, sonst feste Farbe (ui_col_accent: 1 Grün, 2 Blau …) */
+    int use_min;       /* Bedienung am Akku in Minuten je Tag, vom Gerät gezählt (ui_estimate.h) */
     int text_size;     /* 0 Normal, 1 Groß (Titel und Listen, ui_text_px) */
     int lift_wake;     /* Anheben weckt (Lagesensor, nur wenn vorhanden) */
     int debug;         /* Fehlersuche: Bildrate/CPU-Anzeige, auf dem Gerät Logs und Messungen */
