@@ -35,7 +35,8 @@ static bool s_fading;
  * DITHER verteilt die Rundung auf 565-Farben: sonst stünden im Dunkeln sichtbare Stufen. */
 #define GS 8
 #define GN (UI_D / GS + 2)
-#define GLOW_MS 33 /* nicht öfter neu rechnen */
+#define GLOW_MS 50 /* nicht öfter neu rechnen: Jedes Mal wird das ganze Bild gezeichnet, und es wandert nur langsam */
+#define WARM_MS 30 /* so lange je Bild vorab rechnen (der letzte Schritt darf überziehen) */
 #define GLOW_F 5   /* Nachkommabits der Stützpunkte */
 static lv_obj_t *s_glow;
 static lv_draw_buf_t *s_glow_buf[2]; /* gezeigtes und nächstes Bild */
@@ -282,7 +283,11 @@ void ui_start_tick(uint32_t now, float dt, float (*warm)(void))
     ui_dirty();
     const uint32_t t = lv_tick_diff(now, s_t0);
     if (s_done < 1) {
-        s_done = warm ? clamp01(warm()) : 1;
+        /* mehrere kurze Schritte je Bild: Jedes Bild kostet am Gerät selbst Zeit, bei einem Schritt je Bild ginge der
+         * größte Teil des Starts fürs Zeichnen drauf */
+        const uint32_t w0 = lv_tick_get();
+        do s_done = warm ? clamp01(warm()) : 1;
+        while (s_done < 1 && lv_tick_elaps(w0) < WARM_MS);
         if (s_done >= 1) printf("[ui] Startbild: vorab gerechnet nach %u ms\n", (unsigned)lv_tick_elaps(s_t0));
     }
     s_shown = fminf(s_done, s_shown + dt * 1000.0f / INTRO_MS);

@@ -17,6 +17,9 @@ All notable changes to KnobCore are listed here. The format follows
   the next app.
   Turning back or touching the display stops it. Slow turning still moves one app per step.
 
+### Changed
+- Faster start: several preparation steps run per frame instead of one, so less time goes into drawing the start screen.
+
 ### Fixed
 - App picker: opening an app for the first time no longer stutters (the glass background was recomputed for every step of the
   accent colour fade).
