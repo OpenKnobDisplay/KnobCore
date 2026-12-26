@@ -239,11 +239,6 @@ static void set_swipe(int32_t dx, int32_t dy)
     ui_haptic(0);
 }
 
-static void free_points(lv_event_t *e)
-{
-    lv_free(lv_event_get_user_data(e));
-}
-
 static bool s_on_glass; /* icon() zeichnet gerade auf eine Glasscheibe */
 
 bool ui_apps_icon_on_glass(void)
@@ -262,27 +257,22 @@ static lv_obj_t *disc(lv_obj_t *parent, int32_t c, int32_t r, lv_color_t col)
     return o;
 }
 
-/* Zahnrad im Stil der App-Symbole: helles Rad mit acht Zähnen und Nabe auf der dunklen Scheibe */
+lv_obj_t *ui_apps_icon_image(lv_obj_t *parent, int32_t size, const lv_image_dsc_t *img)
+{
+    lv_obj_t *o = lv_image_create(parent);
+    lv_image_set_src(o, img);
+    lv_obj_set_clickable(o, false);
+    const int32_t w = img->header.w;
+    if (size != w) lv_image_set_scale(o, (uint32_t)(LV_SCALE_NONE * size / w)); /* um die Mitte */
+    lv_obj_set_pos(o, (size - w) / 2, (size - w) / 2);
+    return o;
+}
+
+LV_IMAGE_DECLARE(ui_settings_icon);
+
 static void set_icon(lv_obj_t *parent, int32_t size)
 {
-    lv_obj_t *base = ui_apps_icon_base(parent, size);
-    int32_t c = size / 2;
-    float r = (float)size / 2;
-    lv_color_t col = s_on_glass ? UI_COL_WHITE : lv_color_hex(0xC9C9CF);
-    lv_point_precise_t *pts = lv_malloc(sizeof(lv_point_precise_t) * 16);
-    for (int i = 0; i < 8; i++) {
-        float a = (float)i * 3.14159265f / 4 + 3.14159265f / 8;
-        pts[2 * i] = (lv_point_precise_t){c + cosf(a) * r * 0.36f, c + sinf(a) * r * 0.36f};
-        pts[2 * i + 1] = (lv_point_precise_t){c + cosf(a) * r * 0.60f, c + sinf(a) * r * 0.60f};
-        lv_obj_t *t = lv_line_create(base);
-        lv_line_set_points(t, &pts[2 * i], 2);
-        lv_obj_set_style_line_width(t, (int32_t)lroundf(r * 0.20f), 0);
-        lv_obj_set_style_line_color(t, col, 0);
-        lv_obj_set_style_line_rounded(t, false, 0);
-        if (i == 0) lv_obj_add_event_cb(t, free_points, LV_EVENT_DELETE, pts);
-    }
-    disc(base, c, (int32_t)lroundf(r * 0.46f), col);
-    disc(base, c, (int32_t)lroundf(r * 0.19f), s_on_glass ? lv_color_hex(0x55555E) : lv_color_hex(0x121215));
+    ui_apps_icon_image(parent, size, &ui_settings_icon);
 }
 
 static const ui_module_t SETTINGS_APP = {
@@ -293,6 +283,7 @@ static const ui_module_t SETTINGS_APP = {
     .tap = set_tap,
     .show = set_show,
     .icon = set_icon,
+    .icon_full = true,
 };
 
 static bool is_settings(int i)
@@ -395,7 +386,7 @@ static void icons_build(void)
     for (int i = 0; i < s_n; i++) {
         lv_obj_t *b = s_icons[i];
         while (lv_obj_get_child_count(b) > 1) lv_obj_delete(lv_obj_get_child(b, 1)); /* 0 = Glasscheibe */
-        s_on_glass = want >= 0 && icon_glass(i);
+        s_on_glass = want >= 0 && !s_apps[i]->icon_full && icon_glass(i);
         if (!s_on_glass) ui_glass_hide(&s_glass[i]);
         if (s_apps[i]->icon) {
             s_apps[i]->icon(b, ICON_D);

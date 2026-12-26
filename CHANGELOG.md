@@ -7,6 +7,8 @@ All notable changes to KnobCore are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- App picker: apps can bring a finished picture as icon (`icon_full`, `ui_apps_icon_image`, made from an SVG with
+  `knobcore/tools/icon.py`). The settings app has a new icon: a fine glass gear on a glowing background.
 - Start screen: a soft glow behind the dial grows with the progress and moves slowly, in the color of the app and two
   neighboring hues.
 - App picker: turning the ring fast spins the carousel like a wheel of fortune; it rolls out and always stops on

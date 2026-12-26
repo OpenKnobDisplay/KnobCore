@@ -80,6 +80,7 @@ typedef struct ui_module_s {
     /* Symbol für die App-Auswahl: in parent zeichnen (rund, size × size px), am besten auf
      * ui_apps_icon_base() (ui_apps.h), damit alle Symbole zusammenpassen. NULL = Initialen des Namens. */
     void (*icon)(lv_obj_t *parent, int32_t size);
+    bool icon_full; /* Symbol ist ein fertiges rundes Bild (ui_apps_icon_image): keine Glasscheibe darunter */
     /* Vorab rechnen, was später stocken würde (Glasflächen, Hintergründe, Schriften): je Aufruf ein kurzer Schritt.
      * Liefert den Fortschritt 0–1, 1 = fertig (dann kein weiterer Aufruf). Der Rahmen ruft es auf, solange das
      * Startbild steht, auch bevor das Modul Daten hat; mit mehreren Apps nacheinander für jede. NULL = nichts. */

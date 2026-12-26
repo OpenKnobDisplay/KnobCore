@@ -32,6 +32,8 @@ lv_obj_t *ui_apps_icon_base(lv_obj_t *parent, int32_t size);
 /** Liegt das Symbol gerade auf Glas in der Farbe der App (Design „Glas“, ui_module_t.color)? Dann zeichnet
  *  icon() Weiß darauf, ui_apps_icon_base() ist durchsichtig. */
 bool ui_apps_icon_on_glass(void);
+/** Fertiges Bild als Symbol (aus knobcore/tools/icon.py), dazu ui_module_t.icon_full setzen. */
+lv_obj_t *ui_apps_icon_image(lv_obj_t *parent, int32_t size, const lv_image_dsc_t *img);
 
 /** Kurzes Startbild mit Wortmarke (thin dünn, bold kräftig, z. B. „Knob“ + „OS“), vor ui_init aufrufen.
  *  Ohne Aufruf startet die App-Auswahl sofort. */
