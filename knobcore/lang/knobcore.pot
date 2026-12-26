@@ -32,10 +32,6 @@ msgid "%s bereit"
 msgstr ""
 
 #: ui/scr_opts.c
-msgid "0 – 7 Uhr"
-msgstr ""
-
-#: ui/scr_opts.c
 msgid "1 h"
 msgstr ""
 
@@ -57,18 +53,6 @@ msgstr ""
 
 #: ui/scr_opts.c
 msgid "2 min"
-msgstr ""
-
-#: ui/scr_opts.c
-msgid "22 – 6 Uhr"
-msgstr ""
-
-#: ui/scr_opts.c
-msgid "23 – 6 Uhr"
-msgstr ""
-
-#: ui/scr_opts.c
-msgid "23 – 7 Uhr"
 msgstr ""
 
 #: ui/scr_opts.c
@@ -384,7 +368,19 @@ msgid "März"
 msgstr ""
 
 #: ui/scr_opts.c
-msgid "Nachts dunkel (Akku)"
+msgid "Nach 1 min"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Nach 30 min"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Nach 30 s"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Nach 5 min"
 msgstr ""
 
 #: ui/scr_wifi.c
@@ -545,6 +541,10 @@ msgstr ""
 
 #: ui/scr_opts.c
 msgid "Uhr analog"
+msgstr ""
+
+#: ui/scr_opts.c
+msgid "Uhr ausblenden (Akku)"
 msgstr ""
 
 #: ui/scr_opts.c

@@ -7,7 +7,8 @@
  *
  * Der Power-Chip misst keinen Strom. Die Restlaufzeit kommt daher aus Messwerten je Zustand (wach, Uhr, Display aus),
  * gewichtet mit den aktuellen Einstellungen und der gelernten Bedienzeit je Tag; die Ladedauer aus einer gemessenen Ladekurve.
- * Alle Messwerte stehen oben in ui_estimate.c.
+ * Die Messwerte oben in ui_estimate.c sind nur Startwerte: Das Gerät vergleicht sie mit dem Verlauf des Ladestands und lernt
+ * daraus Faktoren (ui_estimate_scale_t). So passt die Schätzung auch nach dem Einbau eines anderen Akkus.
  */
 #pragma once
 
@@ -16,21 +17,47 @@
 
 #define UI_EST_USE_MIN 30 /* angenommene Bedienung in Minuten je Tag, bis das Gerät sie selbst kennt */
 
+/** Gelernte Faktoren zu den Startwerten in %, 100 = wie im Code; 0 gilt als 100. */
+typedef struct {
+    int awake, clock, dark; /* Verbrauch */
+    int charge;             /* Ladedauer */
+} ui_estimate_scale_t;
+
 /** Was den Verbrauch im Akkubetrieb bestimmt. */
 typedef struct {
     int brightness;       /* Helligkeit wach, in % */
-    bool clock;           /* im Schlafmodus Uhr statt Display aus */
+    bool clock;           /* im Schlafmodus dauernd Uhr statt Display aus */
     int clock_brightness; /* Helligkeit der Uhr, in % */
-    int night_dark;       /* Uhr nachts aus (sk_night.h), 0 = nie */
     bool never_sleeps;    /* Schlafmodus „Nie“ */
     int use_min;          /* wach in Minuten je Tag */
+    ui_estimate_scale_t scale;
 } ui_estimate_cfg_t;
 
 /** Restlaufzeit in Minuten, auf eine ehrliche Genauigkeit gerundet (Stunden, ab 2 Tagen Tage). 0 = leer. */
 int ui_estimate_runtime(int percent, const ui_estimate_cfg_t *c);
 
-/** Minuten bis voll, gerundet auf 5 (ab 2 Stunden auf 30). 0 = gleich voll. */
-int ui_estimate_charge(int percent);
+/** Minuten bis voll, gerundet auf 5 (ab 2 Stunden auf 30). 0 = gleich voll. scale: ui_estimate_scale_t.charge */
+int ui_estimate_charge(int percent, int scale);
+
+typedef enum { UI_EST_AWAKE, UI_EST_CLOCK, UI_EST_DARK, UI_EST_STATES } ui_estimate_state_t;
+typedef enum { UI_EST_IDLE, UI_EST_BATTERY, UI_EST_CHARGING } ui_estimate_source_t; /* IDLE: USB ohne Laden, kein Akku */
+
+/** Einmessen auf den eingebauten Akku. Mit Nullen beginnen. */
+typedef struct {
+    bool started, edge; /* edge: Ein Wechsel des Ladestands ist erlebt, ab da wird gezählt */
+    uint32_t last;
+    ui_estimate_source_t source;
+    ui_estimate_state_t state;
+    int percent, from;            /* zuletzt gelesen; Beginn des Abschnitts */
+    float want[UI_EST_STATES];    /* erwarteter Verbrauch seit from in %, je Zustand */
+    float at_edge[UI_EST_STATES]; /* derselbe beim letzten Wechsel */
+    float sec, sec_at_edge;       /* Laden: Sekunden seit from */
+} ui_estimate_learn_t;
+
+/** Bei jedem Lesen des Akkus aufrufen (now in ms). Alle 10 % werden die Faktoren in scale angepasst; true = geändert, speichern.
+ * Das geschieht nur im Zustand wach (dann darf gespeichert werden). */
+bool ui_estimate_learn(ui_estimate_learn_t *l, uint32_t now, int percent, ui_estimate_source_t source, ui_estimate_state_t state,
+                       const ui_estimate_cfg_t *c, ui_estimate_scale_t *scale);
 
 /** Mitzählen, wie lange das Gerät am Akku wach ist. */
 typedef struct {

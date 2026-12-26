@@ -32,10 +32,6 @@ msgid "%s bereit"
 msgstr "%s ready"
 
 #: ui/scr_opts.c
-msgid "0 – 7 Uhr"
-msgstr "12 – 7 am"
-
-#: ui/scr_opts.c
 msgid "1 h"
 msgstr "1 h"
 
@@ -58,18 +54,6 @@ msgstr "12 h"
 #: ui/scr_opts.c
 msgid "2 min"
 msgstr "2 min"
-
-#: ui/scr_opts.c
-msgid "22 – 6 Uhr"
-msgstr "10 pm – 6 am"
-
-#: ui/scr_opts.c
-msgid "23 – 6 Uhr"
-msgstr "11 pm – 6 am"
-
-#: ui/scr_opts.c
-msgid "23 – 7 Uhr"
-msgstr "11 pm – 7 am"
 
 #: ui/scr_opts.c
 msgid "24 h"
@@ -384,8 +368,20 @@ msgid "März"
 msgstr "Mar"
 
 #: ui/scr_opts.c
-msgid "Nachts dunkel (Akku)"
-msgstr "Dark at night (battery)"
+msgid "Nach 1 min"
+msgstr "After 1 min"
+
+#: ui/scr_opts.c
+msgid "Nach 30 min"
+msgstr "After 30 min"
+
+#: ui/scr_opts.c
+msgid "Nach 30 s"
+msgstr "After 30 s"
+
+#: ui/scr_opts.c
+msgid "Nach 5 min"
+msgstr "After 5 min"
 
 #: ui/scr_wifi.c
 msgid "Netz nicht gefunden"
@@ -548,6 +544,10 @@ msgid "Uhr analog"
 msgstr "Analogue clock"
 
 #: ui/scr_opts.c
+msgid "Uhr ausblenden (Akku)"
+msgstr "Hide clock (battery)"
+
+#: ui/scr_opts.c
 msgid "Uhr digital"
 msgstr "Digital clock"
 
@@ -634,6 +634,21 @@ msgstr "Open"
 #: ui/ui_apps.c
 msgid "‹ Einstellungen"
 msgstr "‹ Settings"
+
+#~ msgid "0 – 7 Uhr"
+#~ msgstr "12 – 7 am"
+
+#~ msgid "22 – 6 Uhr"
+#~ msgstr "10 pm – 6 am"
+
+#~ msgid "23 – 6 Uhr"
+#~ msgstr "11 pm – 6 am"
+
+#~ msgid "23 – 7 Uhr"
+#~ msgstr "11 pm – 7 am"
+
+#~ msgid "Nachts dunkel (Akku)"
+#~ msgstr "Dark at night (battery)"
 
 #~ msgid "15 min"
 #~ msgstr "15 min"

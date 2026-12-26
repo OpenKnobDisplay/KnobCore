@@ -1038,8 +1038,7 @@ static bool sw_button(int ev)
     s_click_t = now;
     ui_haptic(1);
     if (ui_button_wakes()) {
-        ui_wake();
-        if (ui_sleeping()) ui_wake(); /* aus „Display aus“ nicht erst zur Uhr */
+        ui_wake_app(); /* aus „Display aus“ nicht erst zur Uhr */
     } else if (!second) {
         s_clock_due = true;
     }

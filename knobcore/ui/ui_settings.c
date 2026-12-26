@@ -37,7 +37,7 @@ ui_settings_t ui_cfg = {
     .off_after = 0, /* Akku: im Schlaf zieht das Gerät wenig, und ausgeschaltet fehlte die Uhr */
     .standby = STANDBY_DIGITAL,
     .standby_battery = STANDBY_OFF, /* Akku: die Uhr kostet Strom, Display aus hält länger */
-    .night_dark = 2306,
+    .clock_off = 30, /* Akku: nach der Uhr ganz aus */
     .standby_brightness = 35,
     .standby_brightness_battery = 35,
     .transition = 0,
@@ -46,6 +46,7 @@ ui_settings_t ui_cfg = {
     .accent = 0,
     .lift_wake = 1,
     .use_min = UI_EST_USE_MIN,
+    .batt = {100, 100, 100, 100},
     .debug = 0,
 };
 
@@ -108,7 +109,7 @@ static const ui_settings_int_t FIELDS[] = {
     {"power_off_after", &ui_cfg.off_after},
     {"standby", &ui_cfg.standby},
     {"standby_battery", &ui_cfg.standby_battery},
-    {"night_dark", &ui_cfg.night_dark},
+    {"clock_off", &ui_cfg.clock_off},
     {"standby_brightness", &ui_cfg.standby_brightness},
     {"standby_brightness_battery", &ui_cfg.standby_brightness_battery},
     {"transition", &ui_cfg.transition},
@@ -118,6 +119,10 @@ static const ui_settings_int_t FIELDS[] = {
     {"text_size", &ui_cfg.text_size},
     {"lift_wake", &ui_cfg.lift_wake},
     {"use_min", &ui_cfg.use_min},
+    {"batt_awake", &ui_cfg.batt.awake},
+    {"batt_clock", &ui_cfg.batt.clock},
+    {"batt_dark", &ui_cfg.batt.dark},
+    {"batt_charge", &ui_cfg.batt.charge},
     {"debug", &ui_cfg.debug},
 };
 

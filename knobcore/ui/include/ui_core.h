@@ -20,6 +20,7 @@
 
 #include "sk_i18n.h"
 #include "ui.h"
+#include "ui_estimate.h"
 #include "ui_glassproc.h"
 #include "ui_theme.h"
 
@@ -154,7 +155,7 @@ typedef struct {
     int off_after;     /* Akkubetrieb: ausschalten nach Sekunden im Standby, 0 = nie */
     int standby;       /* ui_standby_t, am USB (und ohne Akku) */
     int standby_battery; /* ui_standby_t im Akkubetrieb */
-    int night_dark;    /* Akkubetrieb: in dieser Zeit Display aus statt Uhr (sk_night.h), 0 = aus */
+    int clock_off;     /* Akkubetrieb: Sekunden, bis die Uhr im Schlafmodus ausgeht (Display aus), 0 = nie */
     int standby_brightness; /* Uhr, 5–60 %, am USB (und ohne Akku) */
     int standby_brightness_battery; /* Uhr im Akkubetrieb */
     int transition;    /* 0 Würfel, 1 Schieben (vertikale Wechsel) */
@@ -162,6 +163,7 @@ typedef struct {
     int glass_level;   /* Glaseffekt: 0 Dezent, 1 Normal, 2 Kräftig (ui_glass_set_level) */
     int accent;        /* 0 aus Cover, sonst feste Farbe (ui_col_accent: 1 Grün, 2 Blau …) */
     int use_min;       /* Bedienung am Akku in Minuten je Tag, vom Gerät gezählt (ui_estimate.h) */
+    ui_estimate_scale_t batt; /* gelernt: Verbrauch und Ladedauer des eingebauten Akkus (ui_estimate.h) */
     int text_size;     /* 0 Normal, 1 Groß (Titel und Listen, ui_text_px) */
     int lift_wake;     /* Anheben weckt (Lagesensor, nur wenn vorhanden) */
     int debug;         /* Fehlersuche: Bildrate/CPU-Anzeige, auf dem Gerät Logs und Messungen */
@@ -231,7 +233,7 @@ typedef struct ui_opt_s {
 enum {
     O_BRIGHTNESS = 1, O_ROTATION, O_DIM, O_SLEEP, O_STANDBY, O_STANDBY_BRIGHT, O_OFF, O_TRANSITION, O_DESIGN,
     O_GLASS, O_ACCENT, O_ORIENT, O_LANGUAGE, O_WIFI, O_DEBUG, O_RESET, O_VERSION, O_UPDATE, O_BATTERY, O_TEXT_SIZE,
-    O_LIFT, O_NIGHT,
+    O_LIFT, O_CLOCK_OFF,
 };
 /** Geräte-Einstellungen in Anzeigereihenfolge (ohne nicht vorhandene wie Akku oder Lagesensor). open: die
  *  Seite ist gerade offen (dann springt „Update“ nicht nach oben). Die Liste bleibt bis zum nächsten Aufruf gültig. */
@@ -266,6 +268,8 @@ void ui_toast_y(int32_t y);
 
 /** Aktivität: setzt die Zeit bis zum Abdunkeln zurück. Liefert false, wenn die Eingabe nur weckt. */
 bool ui_wake(void);
+/** Wie ui_wake, aber aus „Display aus“ gleich zur App: Taste, Anheben, Ereignisse. (Tippen führt erst zur Uhr.) */
+bool ui_wake_app(void);
 /** Dasselbe für den Drehring (am Anfang von detent aufrufen): Der ganze Schwung weckt nur. false = Raste
  *  schlucken; erst wenn der Ring kurz geruht hat, verstellt er wieder etwas. */
 bool ui_wake_turn(void);
@@ -419,6 +423,8 @@ bool ui_on_battery(void);
 int *ui_brightness_cfg(void);
 /** Zeit bis zum Standby der aktuellen Stromquelle (ui_cfg.sleep_after oder sleep_battery), wie ui_brightness_cfg. */
 int *ui_sleep_cfg(void);
+/** Einstellungen, die den Verbrauch am Akku bestimmen, für ui_estimate.h */
+ui_estimate_cfg_t ui_estimate_cfg(void);
 /** Schlafmodus der aktuellen Stromquelle (ui_cfg.standby oder standby_battery), wie ui_brightness_cfg. */
 int *ui_standby_cfg(void);
 /** Helligkeit der Uhr für die aktuelle Stromquelle, wie ui_brightness_cfg. */

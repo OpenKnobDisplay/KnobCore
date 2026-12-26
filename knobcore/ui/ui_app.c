@@ -15,7 +15,6 @@
 #include "ui_battery.h"
 #include "ui_estimate.h"
 #include "ui_start.h"
-#include "sk_night.h"
 #include "sk_setup.h"
 
 #include <math.h>
@@ -223,19 +222,56 @@ bool ui_sleeping(void)
     return s_sleeping;
 }
 
-/* „Nachts dunkel“: nur mit gestellter Uhr */
-static bool night_now(void)
-{
-    time_t t = time(NULL);
-    struct tm tm;
-    localtime_r(&t, &tm);
-    return tm.tm_year >= 120 && sk_night(ui_cfg.night_dark, tm.tm_hour);
-}
+/* Akkubetrieb: Die Uhr steht nur eine Weile (ui_cfg.clock_off), dann geht das Display aus. Aus dem Dunkeln führt Tippen
+ * erst kurz zur Uhr, noch einmal tippen zur App; Anheben, Drehen und die Taste führen gleich zur App. */
+#define UI_PEEK_MS 10000 /* so lange steht die Uhr nach dem Tippen ins Dunkle */
+static uint32_t s_clock_t, s_clock_ms; /* Beginn und Dauer der Uhr, 0 = bleibt */
+static bool s_clock_gone;              /* Zeit abgelaufen: dunkel */
+static bool s_peek_press;              /* die Berührung, die zur Uhr führte, ist noch nicht zu Ende */
+static bool s_turning;                 /* Drehring wird gerade ausgewertet: führt aus dem Dunkeln gleich zur App */
+#define PEEK_RELEASE_MS 100
 
 static bool wants_clock(void)
 {
-    if (s_sleep_view) return s_sleep_view == 1; /* per Halten gewählt */
-    return *ui_standby_cfg() != STANDBY_OFF && !(ui_on_battery() && night_now());
+    if (s_clock_gone && ui_on_battery()) return false;
+    if (s_sleep_view) return s_sleep_view == 1; /* per Halten oder Tippen gewählt */
+    return *ui_standby_cfg() != STANDBY_OFF;
+}
+
+/* Rest bis zum Ausblenden der Uhr in ms, -1 = bleibt */
+static int32_t clock_left(uint32_t now)
+{
+    if (!s_sleeping || !ui_on_battery() || !s_clock_ms || !wants_clock()) return -1;
+    const int32_t left = (int32_t)(s_clock_t + s_clock_ms - now);
+    return left > 0 ? left : 0;
+}
+
+/* Wischen meldet sich mehrmals (Beginn, Bewegung, Ende): Erst nach dem Loslassen zählt die nächste Berührung */
+static void step_peek(uint32_t now)
+{
+    static uint32_t held;
+    static bool was;
+    bool down = s_peek_press && !was;
+    was = s_peek_press;
+    if (!s_peek_press) return;
+    for (lv_indev_t *in = lv_indev_get_next(NULL); in; in = lv_indev_get_next(in)) {
+        if (lv_indev_get_type(in) == LV_INDEV_TYPE_POINTER) down |= lv_indev_get_state(in) == LV_INDEV_STATE_PRESSED;
+    }
+    if (down) held = now;
+    else if (lv_tick_diff(now, held) >= PEEK_RELEASE_MS) s_peek_press = false;
+}
+
+static void step_clock_off(uint32_t now)
+{
+    step_peek(now);
+    if (!s_sleeping) return;
+    if (!ui_on_battery()) { /* am USB bleibt sie; beim Abziehen beginnt die Zeit */
+        s_clock_gone = false;
+        s_clock_t = now;
+    } else if (clock_left(now) == 0) {
+        s_clock_gone = true;
+        printf("[ui] Uhr aus, Display dunkel\n");
+    }
 }
 
 static bool s_home_pending; /* Standby: zur Wiedergabe wechseln, sobald das Bild ausgeblendet ist */
@@ -261,6 +297,9 @@ static void enter_sleep(int view, bool fade)
     s_wake = WAKE_NO;
     s_sleep_view = view;
     s_sleep_t0 = lv_tick_get() - (fade ? 0 : FADE_OUT_MS);
+    s_clock_t = lv_tick_get();
+    s_clock_ms = (uint32_t)ui_cfg.clock_off * 1000;
+    s_clock_gone = false;
     if (fade) scr_standby_show(-1);
 }
 
@@ -299,7 +338,7 @@ bool ui_motion_wanted(void)
     return s_motion && ui_cfg.lift_wake; /* im Standby wecken, im Betrieb wie eine Bedienung (Dimmen) */
 }
 
-bool ui_wake(void);
+static bool wake(bool full);
 
 /* Bewegung: im Standby ganz wach, auch aus „Display aus“ per Halten (dort weckt Tippen erst zur Uhr). Im
  * Betrieb zählt sie wie eine Bedienung: gedimmtes Display wird hell, die Zeit bis zum Dimmen beginnt neu. */
@@ -307,20 +346,26 @@ void ui_input_motion(void)
 {
     if (!ui_motion_wanted()) return;
     const bool lift = s_sleeping || s_lift_only;
-    if (s_sleeping) s_sleep_view = 0, s_lift_t = lv_tick_get();
-    ui_wake();
+    if (s_sleeping) s_lift_t = lv_tick_get();
+    wake(true);
     s_lift_only = lift;
 }
 
-bool ui_wake(void)
+/* full: aus dem Dunkeln gleich zur App statt erst zur Uhr */
+static bool wake(bool full)
 {
+    full |= s_turning;
+    if (s_peek_press && s_sleeping && !full) return false;
     set_calm(false);
     s_last_input = lv_tick_get();
     s_dimmed = false;
     s_lift_only = false; /* Bedienung; ui_input_motion setzt es danach wieder */
     if (s_sleeping) printf("[ui] Wecken aus Ansicht %d\n", s_sleep_view); /* selten, hilft bei Fehlersuche */
-    if (s_sleeping && s_sleep_view == 2) { /* per Halten ausgeschaltet: erst zurück zur Uhr */
+    /* Display aus (Akkubetrieb oder per Halten): erst zur Uhr. Nicht, solange die App noch ausblendet (s_home_pending). */
+    if (s_sleeping && !full && !wants_clock() && !s_home_pending && (s_sleep_view == 2 || ui_on_battery())) {
         enter_sleep(1, false);
+        if (ui_on_battery()) s_clock_ms = UI_PEEK_MS;
+        s_peek_press = true;
         return false;
     }
     if (s_sleeping) {
@@ -338,6 +383,16 @@ bool ui_wake(void)
         return false;
     }
     return true;
+}
+
+bool ui_wake(void)
+{
+    return wake(false);
+}
+
+bool ui_wake_app(void)
+{
+    return wake(true);
 }
 
 static bool s_preview; /* Einstellungen: Uhr-Vorschau sichtbar */
@@ -536,7 +591,9 @@ static void step_power(uint32_t now, float dt)
     if (s_lift_only && on_battery() && sleep_ms > UI_LIFT_ONLY_MS) sleep_ms = UI_LIFT_ONLY_MS;
     if (sleep_ms && dim_ms >= sleep_ms) dim_ms = sleep_ms / 2; /* kündigt den Standby an */
     if (!s_sleeping && !keep && sleep_ms && idle >= sleep_ms) {
+        const bool lifted = s_lift_only;
         enter_sleep(0, true);
+        if (lifted && on_battery()) s_clock_gone = true; /* nur angestoßen: keine Uhr, gleich wieder dunkel */
     } else if (!s_dimmed && !s_sleeping && !keep && dim_ms && idle >= dim_ms) {
         s_dimmed = true;
     }
@@ -545,6 +602,7 @@ static void step_power(uint32_t now, float dt)
     if (!s_sleeping && idle >= UI_HOME_AFTER_MS && !scr_actions_open_now() && !scr_wifi_showing() && s_mod->home) {
         s_mod->home(false);
     }
+    step_clock_off(now);
     /* dunkel, oder die Uhr deckt im selben Bild alles ab (scr_standby_show gleich darunter) */
     if (s_home_pending &&
         (!s_sleeping || s_level < 0.01f || (wants_clock() && faded_out(now)))) {
@@ -653,6 +711,16 @@ static void step_battery(uint32_t now)
         if (use_min >= 0) {
             printf("[ui] Bedienung am Akku: %d min je Tag (vorher %d)\n", use_min, ui_cfg.use_min);
             ui_cfg.use_min = use_min;
+            ui_settings_save();
+        }
+        static ui_estimate_learn_t learn; /* auf den eingebauten Akku einmessen */
+        const ui_estimate_cfg_t ec = ui_estimate_cfg();
+        const ui_battery_mode_t bm = ui_battery_mode(&b, ok);
+        if (ui_estimate_learn(&learn, now, ui_battery_percent(&b),
+                              bm == UI_BATT_DISCHARGING ? UI_EST_BATTERY : bm == UI_BATT_CHARGING ? UI_EST_CHARGING : UI_EST_IDLE,
+                              !s_sleeping ? UI_EST_AWAKE : wants_clock() ? UI_EST_CLOCK : UI_EST_DARK, &ec, &ui_cfg.batt)) {
+            printf("[ui] Akku eingemessen: wach %d %%, Uhr %d %%, dunkel %d %%, Laden %d %%\n", ui_cfg.batt.awake,
+                   ui_cfg.batt.clock, ui_cfg.batt.dark, ui_cfg.batt.charge);
             ui_settings_save();
         }
         update_power_save();
@@ -778,9 +846,7 @@ static void tick_cb(lv_timer_t *t)
     ui_glass_set_level(ui_cfg.glass_level); /* Glaseffekt (Menüs sofort, Wiedergabe ab dem nächsten Cover) */
     if (s_mod->poll) s_mod->poll(now, dt);
     step_accent(dt);
-    /* Einrichtung: nur bei Änderung wecken (Einbrennen); aus „Display aus“ führt das erste Wecken
-     * erst zur Uhr, daher dann ein zweites Mal */
-    if (scr_wifi_tick(now) && !ui_wake() && ui_sleeping()) ui_wake();
+    if (scr_wifi_tick(now)) ui_wake_app(); /* Einrichtung: nur bei Änderung wecken (Einbrennen) */
     if (s_mod->tick) s_mod->tick(now, dt, !s_sleeping);
     ui_start_tick(now, dt, s_mod->warm);
     step_power(now, dt);
@@ -789,7 +855,7 @@ static void tick_cb(lv_timer_t *t)
     scr_opts_ota_poll();
     ui_frames_tick(t0);
     /* ruhig, sobald das Bild im Standby steht (Helligkeit angekommen, keine Vorschau, kein Hinweis) */
-    set_calm(s_sleeping && s_level == brightness_goal(now) && !s_preview);
+    set_calm(s_sleeping && s_level == brightness_goal(now) && !s_preview && !s_peek_press);
 }
 
 /* ------------------------------------------------------------------ Prozessorschlaf */
@@ -806,8 +872,14 @@ bool ui_doze_tick(void)
 {
     uint32_t now = lv_tick_get();
     step_battery(now); /* USB eingesteckt: beendet das Sparen und damit den Schlaf */
+    step_clock_off(now);
     step_off(now);
     return scr_standby_tick(now);
+}
+
+int32_t ui_doze_left(void)
+{
+    return clock_left(lv_tick_get());
 }
 
 bool ui_doze_draw(lv_draw_buf_t *buf)
@@ -919,18 +991,14 @@ void ui_input_button(ui_btn_event_t ev)
         if (scr_actions_open_now()) {
             scr_actions_confirm(); /* Menü offen: Ring wählt, Taste bestätigt */
         } else if (ui_button_wakes()) {
-            ui_wake();
-            if (ui_sleeping()) ui_wake(); /* aus „Display aus“ nicht erst zur Uhr */
+            ui_wake_app(); /* aus „Display aus“ nicht erst zur Uhr */
         } else {
             ui_haptic(1);
             ui_standby_enter(false);
         }
         break;
     case UI_BTN_HOLD:
-        if (ui_sleeping()) {
-            ui_wake();
-            if (ui_sleeping()) ui_wake();
-        }
+        if (ui_sleeping()) ui_wake_app();
         ui_haptic(3);
         ui_power_menu();
         break;
@@ -967,7 +1035,7 @@ bool ui_wake_turn(void)
     static uint32_t last;
     const uint32_t now = lv_tick_get(), pause = lv_tick_diff(now, last);
     last = now;
-    if (!ui_wake()) {
+    if (!wake(true)) {
         waking = true;
         return false;
     }
@@ -987,5 +1055,7 @@ void ui_input_detent(int n)
      * neu. Bisher erledigte das jede App selbst (SoKnob ja, App-Auswahl und Einstellungen nicht). Im
      * Standby entscheidet weiter das Modul (erste Bedienung weckt nur). */
     if (n && !s_sleeping) ui_wake();
+    s_turning = true;
     if (n && s_mod->detent && !ui_start_showing()) s_mod->detent(n, dt / (uint32_t)abs(n));
+    s_turning = false;
 }

@@ -144,12 +144,14 @@ void ui_input_motion(void);
 /** Prozessorschlaf im Standby (das Board schläft, die Oberfläche sagt, wann es darf). Alles unter der
  *  LVGL-Sperre aufrufen.
  *  ui_doze: UI_DOZE_NO = wach bleiben; DARK = Display aus; CLOCK = die Uhr steht, das Display hält sie allein.
+ *  ui_doze_left: ms, bis die Uhr ausgeht (dann ui_doze_tick aufrufen), -1 = sie bleibt.
  *  ui_doze_tick: nach jedem Aufwachen durch den Zeitgeber (etwa jede Minute): Akku, Ausschalten, Uhr. true =
  *  die Uhr hat sich geändert.
  *  ui_doze_draw: Uhr in den Bildpuffer zeichnen (UI_D × UI_D, RGB565), ohne den LVGL-Task.
  *  ui_doze_touch: Berührung hat geweckt; der Finger, der noch aufliegt, löst nichts weiter aus. */
 typedef enum { UI_DOZE_NO, UI_DOZE_DARK, UI_DOZE_CLOCK } ui_doze_t;
 ui_doze_t ui_doze(void);
+int32_t ui_doze_left(void);
 bool ui_doze_tick(void);
 struct _lv_draw_buf_t; /* LVGL; diese Datei kommt ohne lvgl.h aus */
 bool ui_doze_draw(struct _lv_draw_buf_t *buf);

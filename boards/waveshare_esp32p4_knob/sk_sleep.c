@@ -287,10 +287,12 @@ static void doze(ui_doze_t mode)
     for (int64_t t = t0;; naps++) {
         sk_board_lock(-1);
         const bool lift = ui_motion_wanted();
+        const int32_t left = ui_doze_left(); /* die Uhr geht vor der nächsten Minute aus */
         sk_board_unlock();
         const bool quiet = !gpio_get_level(PIN_IMU);
         n.motion = lift && quiet;
         n.us = clock ? until_minute_us() : DARK_NAP_S * 1000000LL;
+        if (left >= 0 && n.us > left * 1000LL + 20000) n.us = left * 1000LL + 20000;
         if (lift && !quiet && n.us > IMU_QUIET_S * 1000000LL) n.us = IMU_QUIET_S * 1000000LL;
         awake += esp_timer_get_time() - t;
         n.err = ESP_FAIL;

@@ -17,7 +17,14 @@ All notable changes to KnobCore are listed here. The format follows
   the next app.
   Turning back or touching the display stops it. Slow turning still moves one app per step.
 
+### Removed
+- "Dark at night (battery)": no longer needed, the display goes off by itself.
+
 ### Changed
+- The estimates for remaining battery time and charging time calibrate themselves to the installed battery.
+- On battery the display now goes completely off soon after the clock appeared ("Hide clock (battery)", 30 seconds by default,
+  about one minute after the last use). From the dark display a tap shows the clock for 10 seconds and a second tap opens the
+  app used last; lifting the knob, turning the ring or pressing the button leads straight to the app.
 - Faster start: several preparation steps run per frame instead of one, so less time goes into drawing the start screen.
 
 ### Fixed

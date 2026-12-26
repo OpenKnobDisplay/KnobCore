@@ -169,6 +169,15 @@ static void step_cb(lv_timer_t *t)
             ui_input_hold();
         } else if (!strcmp(word, "button")) { /* Gehäusetaste: „button“ kurz, „button hold“ gehalten */
             ui_input_button(!strcmp(arg, "hold") ? UI_BTN_HOLD : UI_BTN_CLICK);
+        } else if (!strcmp(word, "lift")) { /* Gerät angehoben */
+            ui_motion_available(true);
+            ui_input_motion();
+        } else if (!strcmp(word, "state")) { /* Zustand ins Log: für Abläufe rund um den Schlafmodus */
+            static const char *const M[] = {[UI_PM_ACTIVE] = "App", [UI_PM_DIMMED] = "App gedimmt", [UI_PM_CLOCK] = "Uhr",
+                                            [UI_PM_DARK] = "dunkel"};
+            ui_power_state_t ps;
+            ui_power_state(&ps);
+            printf("[zustand] %s: %s, Helligkeit %d %%\n", arg, M[ps.mode], ps.level);
         } else if (!strcmp(word, "turn")) {
             int n = atoi(arg), dir = n < 0 ? -1 : 1;
             for (int i = 0; i < n * dir; i++) ui_input_detent(dir);

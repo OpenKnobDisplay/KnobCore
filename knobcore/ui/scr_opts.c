@@ -76,19 +76,24 @@ static bool battery_seen(void)
     return seen;
 }
 
+ui_estimate_cfg_t ui_estimate_cfg(void)
+{
+    return (ui_estimate_cfg_t){
+        .brightness = ui_cfg.brightness_battery,
+        .clock = ui_cfg.standby_battery != STANDBY_OFF && !ui_cfg.clock_off, /* sonst nur kurz: zählt nicht */
+        .clock_brightness = ui_cfg.standby_brightness_battery,
+        .never_sleeps = !ui_cfg.sleep_battery,
+        .use_min = ui_cfg.use_min,
+        .scale = ui_cfg.batt,
+    };
+}
+
 /* Schätzung zum Akku in Minuten: am Akku die Restlaufzeit mit den aktuellen Einstellungen, am USB die Zeit bis voll */
 static int battery_minutes(ui_battery_mode_t mode, int percent)
 {
-    if (mode == UI_BATT_CHARGING) return ui_estimate_charge(percent);
+    if (mode == UI_BATT_CHARGING) return ui_estimate_charge(percent, ui_cfg.batt.charge);
     if (mode != UI_BATT_DISCHARGING) return 0;
-    const ui_estimate_cfg_t c = {
-        .brightness = ui_cfg.brightness_battery,
-        .clock = ui_cfg.standby_battery != STANDBY_OFF,
-        .clock_brightness = ui_cfg.standby_brightness_battery,
-        .night_dark = ui_cfg.night_dark,
-        .never_sleeps = !ui_cfg.sleep_battery,
-        .use_min = ui_cfg.use_min,
-    };
+    const ui_estimate_cfg_t c = ui_estimate_cfg();
     return ui_estimate_runtime(percent, &c);
 }
 
@@ -336,7 +341,7 @@ int ui_opt_get(const ui_opt_t *o)
     case O_ROTATION: return ui_cfg.rotation_mode;
     case O_DIM: return ui_cfg.dim_after;
     case O_SLEEP: return *ui_sleep_cfg(); /* je Stromquelle */
-    case O_NIGHT: return ui_cfg.night_dark;
+    case O_CLOCK_OFF: return ui_cfg.clock_off;
     case O_STANDBY: return *ui_standby_cfg(); /* wie die Helligkeit je Stromquelle */
     case O_STANDBY_BRIGHT: return *ui_clock_brightness_cfg();
     case O_OFF: return ui_cfg.off_after;
@@ -371,7 +376,7 @@ void ui_opt_set(const ui_opt_t *o, int v)
     case O_ROTATION: cfg = &ui_cfg.rotation_mode; break;
     case O_DIM: cfg = &ui_cfg.dim_after; break;
     case O_SLEEP: cfg = ui_sleep_cfg(); break;
-    case O_NIGHT: cfg = &ui_cfg.night_dark; break;
+    case O_CLOCK_OFF: cfg = &ui_cfg.clock_off; break;
     case O_STANDBY: cfg = ui_standby_cfg(); break;
     case O_STANDBY_BRIGHT: cfg = ui_clock_brightness_cfg(); break;
     case O_OFF: cfg = &ui_cfg.off_after; break;
@@ -766,8 +771,8 @@ static const char *const STANDBY_L[] = {N_("Display aus"), N_("Uhr analog"), N_(
 static const int TWO_V[] = {0, 1};
 static const int OFF_V[] = {0, 3600, 4 * 3600, 12 * 3600, 24 * 3600};
 static const char *const OFF_L[] = {N_("Nie"), N_("1 h"), N_("4 h"), N_("12 h"), N_("24 h")};
-static const int NIGHT_V[] = {0, 2206, 2306, 2307, 7}; /* Beginn × 100 + Ende (sk_night.h) */
-static const char *const NIGHT_L[] = {N_("Aus"), N_("22 – 6 Uhr"), N_("23 – 6 Uhr"), N_("23 – 7 Uhr"), N_("0 – 7 Uhr")};
+static const int CLOCK_OFF_V[] = {30, 60, 300, 1800, 0};
+static const char *const CLOCK_OFF_L[] = {N_("Nach 30 s"), N_("Nach 1 min"), N_("Nach 5 min"), N_("Nach 30 min"), N_("Nie")};
 static const char *const TRANS_L[] = {N_("3D-Würfel"), N_("Schieben")};
 #define MAX_LANGS 16
 static const int LANG_V[MAX_LANGS] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
@@ -804,8 +809,8 @@ static ui_opt_t SETTINGS[] = { /* nicht const: Zahl der Sprachen steht erst zur 
     OPT(O_SLEEP, N_("Schlafmodus"), CHOICE(SLEEP_V, SLEEP_L), NULL),
     OPT(O_STANDBY, N_("Im Schlafmodus"), CHOICE(STANDBY_V, STANDBY_L), NULL),
     OPT(O_STANDBY_BRIGHT, N_("Helligkeit Uhr"), OPT_RANGE, 5, 60, 5, NULL, NULL, 0, " %"),
-    /* Akkubetrieb: nachts Display aus statt Uhr */
-    OPT(O_NIGHT, N_("Nachts dunkel (Akku)"), CHOICE(NIGHT_V, NIGHT_L), NULL),
+    /* Akkubetrieb: so lange steht die Uhr, dann Display aus */
+    OPT(O_CLOCK_OFF, N_("Uhr ausblenden (Akku)"), CHOICE(CLOCK_OFF_V, CLOCK_OFF_L), NULL),
     /* Akkubetrieb: nach dieser Zeit im Standby ganz aus (Power-Chip), auch wenn anderswo Musik läuft; einschalten
      * mit der Gehäusetaste */
     OPT(O_OFF, N_("Ausschalten (Akku)"), CHOICE(OFF_V, OFF_L), NULL),
@@ -859,7 +864,7 @@ static void init_languages(void)
 /* Nur für Geräte mit Akku: ohne Akku nie sichtbar (der Akku ist optional) */
 static bool battery_only(int id)
 {
-    return id == O_BATTERY || id == O_OFF || id == O_NIGHT;
+    return id == O_BATTERY || id == O_OFF || id == O_CLOCK_OFF;
 }
 
 /* Liegt ein Update bereit, steht „Update“ ganz oben (nach „Akku“), damit es beim Öffnen auffällt.
