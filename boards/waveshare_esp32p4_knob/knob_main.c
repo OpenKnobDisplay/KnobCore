@@ -13,6 +13,7 @@
 #include "esp_heap_caps.h"
 #include "esp_heap_task_info.h"
 #include "esp_log.h"
+#include "esp_netif.h"
 #include "esp_ota_ops.h"
 #include "esp_pthread.h"
 #include "esp_rom_sys.h"
@@ -443,6 +444,9 @@ void knob_start(const knob_app_t *app)
     bool has_power = sk_power_init() == ESP_OK; /* Akku (AXP2101) am I2C-Bus des Touch */
     if (has_power) sk_power_log_rails();
     sk_periph_quiet(); /* Verstärker und Audio-Chips aus (noch spielt keine App Ton) */
+    /* Netzwerkstapel vor der Oberfläche: Sie startet schnell genug, dass eine App (Cover aus dem Speicher) schon vor
+     * sk_wifi_start etwas laden will; ohne den Stapel stürzt das ab, mit ihm scheitert nur die Anfrage. */
+    ESP_ERROR_CHECK(esp_netif_init());
     if (app->before_ui) app->before_ui(); /* z. B. Threads, die ui_init startet (Cover) */
     fonts_fill();
     const ui_config_t cfg = {
