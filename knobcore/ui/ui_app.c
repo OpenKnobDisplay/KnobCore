@@ -227,6 +227,7 @@ bool ui_sleeping(void)
 #define UI_PEEK_MS 10000 /* so lange steht die Uhr nach dem Tippen ins Dunkle */
 static uint32_t s_clock_t, s_clock_ms; /* Beginn und Dauer der Uhr, 0 = bleibt */
 static bool s_clock_gone;              /* Zeit abgelaufen: dunkel */
+static bool s_peek;                    /* Uhr nur kurz, nach Tippen ins Dunkle */
 static bool s_peek_press;              /* die Berührung, die zur Uhr führte, ist noch nicht zu Ende */
 static bool s_turning;                 /* Drehring wird gerade ausgewertet: führt aus dem Dunkeln gleich zur App */
 #define PEEK_RELEASE_MS 100
@@ -299,7 +300,7 @@ static void enter_sleep(int view, bool fade)
     s_sleep_t0 = lv_tick_get() - (fade ? 0 : FADE_OUT_MS);
     s_clock_t = lv_tick_get();
     s_clock_ms = (uint32_t)ui_cfg.clock_off * 1000;
-    s_clock_gone = false;
+    s_clock_gone = s_peek = false;
     if (fade) scr_standby_show(-1);
 }
 
@@ -364,7 +365,8 @@ static bool wake(bool full)
     /* Display aus (Akkubetrieb oder per Halten): erst zur Uhr. Nicht, solange die App noch ausblendet (s_home_pending). */
     if (s_sleeping && !full && !wants_clock() && !s_home_pending && (s_sleep_view == 2 || ui_on_battery())) {
         enter_sleep(1, false);
-        if (ui_on_battery()) s_clock_ms = UI_PEEK_MS;
+        s_peek = ui_on_battery();
+        if (s_peek) s_clock_ms = UI_PEEK_MS;
         s_peek_press = true;
         return false;
     }
@@ -591,9 +593,7 @@ static void step_power(uint32_t now, float dt)
     if (s_lift_only && on_battery() && sleep_ms > UI_LIFT_ONLY_MS) sleep_ms = UI_LIFT_ONLY_MS;
     if (sleep_ms && dim_ms >= sleep_ms) dim_ms = sleep_ms / 2; /* kündigt den Standby an */
     if (!s_sleeping && !keep && sleep_ms && idle >= sleep_ms) {
-        const bool lifted = s_lift_only;
         enter_sleep(0, true);
-        if (lifted && on_battery()) s_clock_gone = true; /* nur angestoßen: keine Uhr, gleich wieder dunkel */
     } else if (!s_dimmed && !s_sleeping && !keep && dim_ms && idle >= dim_ms) {
         s_dimmed = true;
     }
@@ -865,7 +865,9 @@ ui_doze_t ui_doze(void)
     /* s_calm: Helligkeit angekommen, keine Vorschau. Ohne ausgeschalteten Funk nicht schlafen: Der Treiber
      * des Funkchips verträgt keine Pausen, also erst schlafen, wenn er aus ist. */
     if (!s_saving_now || !s_radio_is_off || !s_calm || s_home_pending) return UI_DOZE_NO;
-    return wants_clock() ? UI_DOZE_CLOCK : UI_DOZE_DARK;
+    if (!wants_clock()) return UI_DOZE_DARK;
+    /* Nur kurz zu sehen: wach bleiben. Einschlafen und Aufwachen wechseln, wer das Bild hält; das flackert. */
+    return s_peek ? UI_DOZE_NO : UI_DOZE_CLOCK;
 }
 
 bool ui_doze_tick(void)

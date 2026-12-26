@@ -303,6 +303,11 @@ static void doze(ui_doze_t mode)
             n.why = WAKE_TIME;
         }
         if (n.why == WAKE_MOTION) {
+            /* erst die verschlafene Zeit nachholen: Sonst gilt das Anheben als bis zu einer Minute alt, und die Oberfläche
+             * geht gleich wieder schlafen */
+            sk_board_lock(-1);
+            ticks_catch_up();
+            sk_board_unlock();
             sk_imu_check(); /* prüft die Lage und weckt die Oberfläche nur beim Anheben (bis ~1 s) */
         } else if (n.why != WAKE_TIME) {
             break;
