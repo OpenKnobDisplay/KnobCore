@@ -7,6 +7,8 @@ All notable changes to KnobCore are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- Start screen: a soft glow behind the dial grows with the progress and moves slowly, in the color of the app and two
+  neighboring hues.
 - App picker: turning the ring fast spins the carousel like a wheel of fortune; it rolls out and always stops on
   the next app.
   Turning back or touching the display stops it. Slow turning still moves one app per step.

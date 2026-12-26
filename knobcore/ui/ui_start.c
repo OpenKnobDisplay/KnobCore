@@ -6,6 +6,9 @@
  *
  * Ein Bogen läuft wie ein Drehregler auf, die Wortmarke gleitet von unten herein, darüber klein die Version. Je Takt
  * gibt es einen Rechenschritt des Moduls, dazwischen zeichnet LVGL: So bleibt das Bild in Bewegung.
+ *
+ * Dahinter leuchten drei weiche Lichtflecken in der Farbe des Bogens und zwei Nachbartönen. Sie kreisen langsam und
+ * wachsen mit dem Fortschritt vom Schein um den Regler bis fast an den Rand.
  */
 #include "ui_start.h"
 
@@ -15,6 +18,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #define DIAL 70      /* Radius des Bogens */
 #define INTRO_MS 1300 /* schneller läuft der Bogen nie auf, sonst blitzt das Bild nur auf */
@@ -24,6 +28,120 @@ static lv_obj_t *s_root, *s_dial, *s_dot, *s_mark, *s_shield;
 static uint32_t s_t0, s_fade_t0, s_color;
 static float s_shown, s_done; /* gezeigter und echter Fortschritt */
 static bool s_fading;
+
+/* Leuchten: grob gerechnet (GN × GN Stützpunkte alle GS Pixel), dann dazwischen linear vergrößert. Der Zuschlag aus
+ * DITHER verteilt die Rundung auf 565-Farben: sonst stünden im Dunkeln sichtbare Stufen. */
+#define GS 8
+#define GN (UI_D / GS + 2)
+#define GLOW_MS 33 /* nicht öfter neu rechnen */
+#define GLOW_F 5   /* Nachkommabits der Stützpunkte */
+static lv_obj_t *s_glow;
+static lv_draw_buf_t *s_glow_buf;
+static uint16_t (*s_grid)[GN][3];
+static uint32_t s_glow_t;
+static const uint8_t DITHER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+
+static void glow_free(void)
+{
+    if (s_glow_buf) lv_draw_buf_destroy(s_glow_buf);
+    free(s_grid);
+    s_glow_buf = NULL;
+    s_grid = NULL;
+    s_glow = NULL;
+}
+
+static void glow_create(lv_obj_t *parent)
+{
+    s_grid = malloc(sizeof *s_grid * GN);
+    s_glow_buf = lv_draw_buf_create(UI_D, UI_D, LV_COLOR_FORMAT_RGB565, 0);
+    if (!s_grid || !s_glow_buf) { /* ohne Leuchten geht es auch */
+        glow_free();
+        return;
+    }
+    lv_draw_buf_clear(s_glow_buf, NULL);
+    s_glow = lv_image_create(parent);
+    lv_image_set_src(s_glow, s_glow_buf);
+    lv_obj_set_clickable(s_glow, false);
+    s_glow_t = lv_tick_get() - GLOW_MS;
+}
+
+/* p = Fortschritt, t = ms seit dem Start, bloom = 0…1 beim Ausblenden */
+static void glow_grid(lv_color_t c, float p, float t, float bloom)
+{
+    const lv_color_hsv_t h = lv_color_to_hsv(c);
+    /* Nachbartöne: warme Farben Richtung Rot und Gold, alle anderen Richtung Blau (reines Grün wirkte grell) */
+    static const int WARM[3] = {0, -44, 10}, COOL[3] = {0, 50, 24};
+    const int *hue = h.h < 75 || h.h > 330 ? WARM : COOL;
+    static const float SPEED[3] = {0.00062f, -0.00047f, 0.00039f}, PHASE[3] = {2.4f, 5.2f, 0.6f};
+    const float grow = p * p * (3 - 2 * p), breath = 1 + 0.07f * sinf(t * 0.0031f);
+    const float power = (0.16f + 0.84f * grow) * breath * (1 + 0.35f * bloom);
+    float x[3], y[3], inv[3], col[3][3];
+    for (int k = 0; k < 3; k++) {
+        const float a = PHASE[k] + t * SPEED[k], way = 26 + 74 * grow + 10 * sinf(t * 0.0013f + PHASE[k]);
+        const float sigma = (64 + 72 * grow + 40 * bloom) * (k ? 0.92f : 1);
+        x[k] = UI_R + cosf(a) * way, y[k] = UI_R + sinf(a) * way;
+        inv[k] = 1 / (sigma * sigma);
+        const int sat = h.s ? (h.s > 90 ? h.s : 90) : 0; /* leuchtet erst satt; graue Akzente bleiben grau */
+        const lv_color_t q = lv_color_hsv_to_rgb((uint16_t)((h.h + hue[k] + 360) % 360), (uint8_t)sat, 100);
+        const float w = power * (k ? 0.50f : 0.62f) * (float)(1 << GLOW_F);
+        col[k][0] = q.red * w, col[k][1] = q.green * w, col[k][2] = q.blue * w;
+    }
+    const float top = 250.0f * (1 << GLOW_F);
+    for (int j = 0; j < GN; j++) {
+        for (int i = 0; i < GN; i++) {
+            const float px = (float)(i * GS), py = (float)(j * GS), cx = px - UI_R, cy = py - UI_R;
+            float edge = 1 - (cx * cx + cy * cy) / (float)(UI_R * UI_R); /* zum Rand hin ins Schwarze */
+            edge = edge <= 0 ? 0 : edge * (2 - edge);
+            float v[3] = {0};
+            for (int k = 0; k < 3; k++) {
+                const float dx = px - x[k], dy = py - y[k];
+                float f = 1 / (1 + (dx * dx + dy * dy) * inv[k]);
+                f *= f * edge;
+                for (int n = 0; n < 3; n++) v[n] += col[k][n] * f;
+            }
+            for (int n = 0; n < 3; n++) s_grid[j][i][n] = (uint16_t)(v[n] > top ? top : v[n]);
+        }
+    }
+}
+
+static void glow_paint(void)
+{
+    for (int y = 0; y < UI_D; y++) {
+        uint16_t *out = (uint16_t *)(s_glow_buf->data + (size_t)y * s_glow_buf->header.stride);
+        const int j = y / GS, fy = y % GS;
+        const uint8_t *dith = DITHER[y & 3];
+        int a[3], b[3];
+        for (int n = 0; n < 3; n++) a[n] = s_grid[j][0][n] * (GS - fy) + s_grid[j + 1][0][n] * fy;
+        for (int i = 0, x = 0; x < UI_D; i++) {
+            int v[3], d[3];
+            for (int n = 0; n < 3; n++) {
+                b[n] = s_grid[j][i + 1][n] * (GS - fy) + s_grid[j + 1][i + 1][n] * fy;
+                v[n] = a[n] * GS;
+                d[n] = b[n] - a[n];
+                a[n] = b[n];
+            }
+            /* v: 8 Bit Farbe mit GLOW_F + 6 Nachkommabits */
+            for (int k = 0; k < GS && x < UI_D; k++, x++) {
+                const int t = dith[x & 3];
+                const int r = (v[0] + (t << (GLOW_F + 5))) >> (GLOW_F + 9); /* 5 Bit: Stufe 8, Zuschlag 0…7,5 */
+                const int g = (v[1] + (t << (GLOW_F + 4))) >> (GLOW_F + 8); /* 6 Bit: Stufe 4 */
+                const int l = (v[2] + (t << (GLOW_F + 5))) >> (GLOW_F + 9);
+                out[x] = (uint16_t)(r << 11 | g << 5 | l);
+                v[0] += d[0], v[1] += d[1], v[2] += d[2];
+            }
+        }
+    }
+}
+
+static void glow_tick(uint32_t now, lv_color_t c, float bloom)
+{
+    if (!s_glow || lv_tick_diff(now, s_glow_t) < GLOW_MS) return;
+    s_glow_t = now;
+    glow_grid(c, s_shown, (float)lv_tick_diff(now, s_t0), bloom);
+    glow_paint();
+    lv_draw_buf_flush_cache(s_glow_buf, NULL);
+    lv_obj_invalidate(s_glow);
+}
 
 static float clamp01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
@@ -38,6 +156,7 @@ void ui_start_create(lv_obj_t *parent, const ui_start_t *cfg)
     lv_obj_set_size(s_root, UI_D, UI_D);
     lv_obj_set_style_bg_color(s_root, UI_COL_BLACK, 0);
     lv_obj_set_style_bg_opa(s_root, LV_OPA_COVER, 0);
+    glow_create(s_root);
     lv_obj_t *knob = ui_apps_icon_base(s_root, 2 * (DIAL - 16));
     lv_obj_set_pos(knob, UI_R - DIAL + 16, UI_R - DIAL + 16);
     lv_obj_set_style_bg_color(knob, lv_color_hex(0x2C2C33), 0);
@@ -100,6 +219,7 @@ void ui_start_tick(uint32_t now, float dt, float (*warm)(void))
     s_shown = fminf(s_done, s_shown + dt * 1000.0f / INTRO_MS);
     const int end = 135 + (int)lroundf(270 * ui_ease_out(s_shown));
     const lv_color_t c = s_color ? lv_color_hex(s_color) : ui_accent();
+    glow_tick(now, c, s_fading ? clamp01((float)lv_tick_diff(now, s_fade_t0) / FADE_MS) : 0);
     lv_arc_set_angles(s_dial, 135, (lv_value_precise_t)end);
     lv_obj_set_style_arc_color(s_dial, c, LV_PART_INDICATOR);
     ui_bg(s_dot, c);
@@ -119,5 +239,6 @@ void ui_start_tick(uint32_t now, float dt, float (*warm)(void))
     if (f < 1) return;
     lv_obj_delete(s_root);
     lv_obj_delete(s_shield);
+    glow_free();
     s_root = s_shield = NULL;
 }
