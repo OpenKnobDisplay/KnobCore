@@ -8,7 +8,8 @@
  * gibt es einen Rechenschritt des Moduls, dazwischen zeichnet LVGL: So bleibt das Bild in Bewegung.
  *
  * Dahinter leuchten drei weiche Lichtflecken in der Farbe des Bogens und zwei Nachbartönen. Sie kreisen langsam und
- * wachsen mit dem Fortschritt vom Schein um den Regler bis fast an den Rand.
+ * wachsen mit dem Fortschritt vom Schein um den Regler bis fast an den Rand. Gerechnet wird in einem eigenen Thread
+ * (am Gerät ~27 ms je Bild, auf dem anderen Kern): Im UI-Takt verlängerte es den Start um gut 1,5 s.
  */
 #include "ui_start.h"
 
@@ -17,6 +18,7 @@
 #include "ui_imgproc.h"
 
 #include <math.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -36,34 +38,22 @@ static bool s_fading;
 #define GLOW_MS 33 /* nicht öfter neu rechnen */
 #define GLOW_F 5   /* Nachkommabits der Stützpunkte */
 static lv_obj_t *s_glow;
-static lv_draw_buf_t *s_glow_buf;
+static lv_draw_buf_t *s_glow_buf[2]; /* gezeigtes und nächstes Bild */
+static int s_glow_shown;
 static uint16_t (*s_grid)[GN][3];
 static uint32_t s_glow_t;
+/* Auftrag an den Thread; unter der Sperre */
+static struct {
+    pthread_t thread;
+    pthread_mutex_t lock;
+    pthread_cond_t wake;
+    bool want, done, quit; /* rechnen; fertig, noch nicht gezeigt; Ende */
+    lv_color_t c;
+    float p, t, bloom;
+    lv_draw_buf_t *buf;
+} s_job = {.lock = PTHREAD_MUTEX_INITIALIZER, .wake = PTHREAD_COND_INITIALIZER};
+static bool s_job_on;
 static const uint8_t DITHER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
-
-static void glow_free(void)
-{
-    if (s_glow_buf) lv_draw_buf_destroy(s_glow_buf);
-    free(s_grid);
-    s_glow_buf = NULL;
-    s_grid = NULL;
-    s_glow = NULL;
-}
-
-static void glow_create(lv_obj_t *parent)
-{
-    s_grid = malloc(sizeof *s_grid * GN);
-    s_glow_buf = lv_draw_buf_create(UI_D, UI_D, LV_COLOR_FORMAT_RGB565, 0);
-    if (!s_grid || !s_glow_buf) { /* ohne Leuchten geht es auch */
-        glow_free();
-        return;
-    }
-    lv_draw_buf_clear(s_glow_buf, NULL);
-    s_glow = lv_image_create(parent);
-    lv_image_set_src(s_glow, s_glow_buf);
-    lv_obj_set_clickable(s_glow, false);
-    s_glow_t = lv_tick_get() - GLOW_MS;
-}
 
 /* p = Fortschritt, t = ms seit dem Start, bloom = 0…1 beim Ausblenden */
 static void glow_grid(lv_color_t c, float p, float t, float bloom)
@@ -104,15 +94,18 @@ static void glow_grid(lv_color_t c, float p, float t, float bloom)
     }
 }
 
-static void glow_paint(void)
+static void glow_paint(lv_draw_buf_t *buf)
 {
     for (int y = 0; y < UI_D; y++) {
-        uint16_t *out = (uint16_t *)(s_glow_buf->data + (size_t)y * s_glow_buf->header.stride);
+        uint16_t *out = (uint16_t *)(buf->data + (size_t)y * buf->header.stride);
+        /* nur im runden Display; der Rest bleibt schwarz */
+        const int half = (int)ui_chord_width(y, 1) / 2 + 1, from = UI_R - half > 0 ? (UI_R - half) / GS : 0;
+        const int until = UI_R + half < UI_D ? UI_R + half : UI_D;
         const int j = y / GS, fy = y % GS;
         const uint8_t *dith = DITHER[y & 3];
         int a[3], b[3];
-        for (int n = 0; n < 3; n++) a[n] = s_grid[j][0][n] * (GS - fy) + s_grid[j + 1][0][n] * fy;
-        for (int i = 0, x = 0; x < UI_D; i++) {
+        for (int n = 0; n < 3; n++) a[n] = s_grid[j][from][n] * (GS - fy) + s_grid[j + 1][from][n] * fy;
+        for (int i = from, x = from * GS; x < until; i++) {
             int v[3], d[3];
             for (int n = 0; n < 3; n++) {
                 b[n] = s_grid[j][i + 1][n] * (GS - fy) + s_grid[j + 1][i + 1][n] * fy;
@@ -133,13 +126,89 @@ static void glow_paint(void)
     }
 }
 
+static void *glow_main(void *arg)
+{
+    (void)arg;
+    pthread_mutex_lock(&s_job.lock);
+    for (;;) {
+        while (!s_job.want && !s_job.quit) pthread_cond_wait(&s_job.wake, &s_job.lock);
+        if (s_job.quit) break;
+        s_job.want = false;
+        const lv_color_t c = s_job.c;
+        const float p = s_job.p, t = s_job.t, bloom = s_job.bloom;
+        lv_draw_buf_t *buf = s_job.buf;
+        pthread_mutex_unlock(&s_job.lock);
+        glow_grid(c, p, t, bloom);
+        glow_paint(buf);
+        pthread_mutex_lock(&s_job.lock);
+        s_job.done = true;
+    }
+    pthread_mutex_unlock(&s_job.lock);
+    return NULL;
+}
+
+static void glow_free(void)
+{
+    if (s_job_on) {
+        pthread_mutex_lock(&s_job.lock);
+        s_job.quit = true;
+        pthread_cond_signal(&s_job.wake);
+        pthread_mutex_unlock(&s_job.lock);
+        pthread_join(s_job.thread, NULL);
+        s_job_on = false;
+    }
+    for (int i = 0; i < 2; i++) {
+        if (s_glow_buf[i]) lv_draw_buf_destroy(s_glow_buf[i]);
+        s_glow_buf[i] = NULL;
+    }
+    free(s_grid);
+    s_grid = NULL;
+    s_glow = NULL;
+}
+
+static void glow_create(lv_obj_t *parent)
+{
+    s_grid = malloc(sizeof *s_grid * GN);
+    for (int i = 0; i < 2; i++) {
+        s_glow_buf[i] = lv_draw_buf_create(UI_D, UI_D, LV_COLOR_FORMAT_RGB565, 0);
+        if (s_glow_buf[i]) lv_draw_buf_clear(s_glow_buf[i], NULL);
+    }
+    s_job.want = s_job.done = s_job.quit = false;
+    if (s_grid && s_glow_buf[0] && s_glow_buf[1]) s_job_on = pthread_create(&s_job.thread, NULL, glow_main, NULL) == 0;
+    if (!s_job_on) { /* ohne Leuchten geht es auch */
+        glow_free();
+        return;
+    }
+    s_glow_shown = 0;
+    s_glow = lv_image_create(parent);
+    lv_image_set_src(s_glow, s_glow_buf[0]);
+    lv_obj_set_clickable(s_glow, false);
+    s_glow_t = lv_tick_get() - GLOW_MS;
+    s_job.done = true; /* gleich den ersten Auftrag geben */
+}
+
+/* Fertiges Bild zeigen und das nächste in Auftrag geben; wartet nie auf den Thread */
 static void glow_tick(uint32_t now, lv_color_t c, float bloom)
 {
     if (!s_glow || lv_tick_diff(now, s_glow_t) < GLOW_MS) return;
+    pthread_mutex_lock(&s_job.lock);
+    const bool done = s_job.done;
+    if (done) {
+        s_glow_shown = !s_glow_shown;
+        s_job.done = false;
+        s_job.want = true;
+        s_job.c = c;
+        s_job.p = s_shown;
+        s_job.t = (float)lv_tick_diff(now, s_t0);
+        s_job.bloom = bloom;
+        s_job.buf = s_glow_buf[!s_glow_shown];
+        pthread_cond_signal(&s_job.wake);
+    }
+    pthread_mutex_unlock(&s_job.lock);
+    if (!done) return;
     s_glow_t = now;
-    glow_grid(c, s_shown, (float)lv_tick_diff(now, s_t0), bloom);
-    glow_paint();
-    lv_draw_buf_flush_cache(s_glow_buf, NULL);
+    lv_draw_buf_flush_cache(s_glow_buf[s_glow_shown], NULL);
+    lv_image_set_src(s_glow, s_glow_buf[s_glow_shown]);
     lv_obj_invalidate(s_glow);
 }
 
