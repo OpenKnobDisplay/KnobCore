@@ -855,7 +855,9 @@ static void tick_cb(lv_timer_t *t)
     scr_opts_ota_poll();
     ui_frames_tick(t0);
     /* ruhig, sobald das Bild im Standby steht (Helligkeit angekommen, keine Vorschau, kein Hinweis) */
-    set_calm(s_sleeping && s_level == brightness_goal(now) && !s_preview && !s_peek_press);
+    /* Uhr nur kurz zu sehen (s_peek): nicht ruhig und damit auch kein Prozessorschlaf. Der wechselt, wer das Bild hält (das
+     * flackert), und mit der langsamen Touch-Abfrage ginge ein kurzer zweiter Tipp verloren. */
+    set_calm(s_sleeping && s_level == brightness_goal(now) && !s_preview && !s_peek_press && !(s_peek && wants_clock()));
 }
 
 /* ------------------------------------------------------------------ Prozessorschlaf */
@@ -865,9 +867,7 @@ ui_doze_t ui_doze(void)
     /* s_calm: Helligkeit angekommen, keine Vorschau. Ohne ausgeschalteten Funk nicht schlafen: Der Treiber
      * des Funkchips verträgt keine Pausen, also erst schlafen, wenn er aus ist. */
     if (!s_saving_now || !s_radio_is_off || !s_calm || s_home_pending) return UI_DOZE_NO;
-    if (!wants_clock()) return UI_DOZE_DARK;
-    /* Nur kurz zu sehen: wach bleiben. Einschlafen und Aufwachen wechseln, wer das Bild hält; das flackert. */
-    return s_peek ? UI_DOZE_NO : UI_DOZE_CLOCK;
+    return wants_clock() ? UI_DOZE_CLOCK : UI_DOZE_DARK;
 }
 
 bool ui_doze_tick(void)
