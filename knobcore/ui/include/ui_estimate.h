@@ -55,7 +55,7 @@ typedef struct {
 } ui_estimate_learn_t;
 
 /** Bei jedem Lesen des Akkus aufrufen (now in ms). Alle 10 % werden die Faktoren in scale angepasst; true = geändert, speichern.
- * Das geschieht nur im Zustand wach (dann darf gespeichert werden). */
+ * Am Akku geschieht das nur im Zustand wach oder beim Anstecken (sonst schläft der Prozessor), beim Laden jederzeit. */
 bool ui_estimate_learn(ui_estimate_learn_t *l, uint32_t now, int percent, ui_estimate_source_t source, ui_estimate_state_t state,
                        const ui_estimate_cfg_t *c, ui_estimate_scale_t *scale);
 

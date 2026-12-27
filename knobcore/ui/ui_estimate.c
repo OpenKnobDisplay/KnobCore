@@ -131,13 +131,16 @@ bool ui_estimate_learn(ui_estimate_learn_t *l, uint32_t now, int percent, ui_est
     percent = clamp(percent, 0, 100);
     const int moved = source == UI_EST_BATTERY ? l->percent - percent : percent - l->percent; /* > 0: erwartete Richtung */
     if (!l->started || source != l->source || source == UI_EST_IDLE || moved < 0 || moved > LEARN_JUMP) {
+        /* im Schlaf angesteckt: Der Verbrauch bis dahin ist noch nicht ausgewertet, jetzt darf gespeichert werden */
+        const bool changed = l->started && l->source == UI_EST_BATTERY && source != UI_EST_BATTERY &&
+                             l->from - l->percent >= LEARN_STEP && learn_battery(l, scale);
         memset(l, 0, sizeof *l);
         l->started = true;
         l->source = source;
         l->percent = l->from = percent;
         l->last = now;
         l->state = state;
-        return false;
+        return changed;
     }
     const float sec = (float)(now - l->last) / 1000; /* die vergangene Zeit gehört zum vorigen Zustand */
     l->want[l->state] += rate(l->state, c, scale) * sec / 3600;
@@ -157,7 +160,7 @@ bool ui_estimate_learn(ui_estimate_learn_t *l, uint32_t now, int percent, ui_est
         }
     }
     const int done = l->from > l->percent ? l->from - l->percent : l->percent - l->from;
-    if (done < LEARN_STEP || state != UI_EST_AWAKE) return false;
+    if (done < LEARN_STEP || (source == UI_EST_BATTERY && state != UI_EST_AWAKE)) return false;
     bool changed;
     if (source == UI_EST_BATTERY) {
         changed = learn_battery(l, scale);
