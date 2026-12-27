@@ -638,7 +638,13 @@ static void drv_radio(bool on)
     s_quick = true; /* das folgende Verbinden ohne Suche */
     err = esp_wifi_start();
     ESP_LOGW(TAG, "Funkchip an nach %lld ms (%s)", (esp_timer_get_time() - t0) / 1000, esp_err_to_name(err));
-    if (s_ps_want != s_ps_set) apply_ps(); /* Wunsch aus der Zeit, als der Chip aus war */
+    /* Immer setzen: Der frisch gestartete Treiber beginnt im Sparmodus, und der Wunsch kann aus der Zeit
+     * stammen, als der Chip aus war. */
+#if CONFIG_SOKNOB_WIFI_PS_STANDBY
+    apply_ps();
+#else
+    esp_wifi_set_ps(WIFI_PS_NONE);
+#endif
     xSemaphoreGive(s_radio_lock);
 }
 
