@@ -65,6 +65,7 @@ static lv_display_t *s_disp;
 /* Helligkeit im Hintergrund senden (Erklärung bei sk_board_set_level) */
 #define LEVEL_GAP_MS    25
 #define LEVEL_TASK_PRIO 2 /* unter LVGL (6) und Zeichenthreads (3) */
+#define LINK_TRIES 3 /* so oft wird das Display nach dem Schlaf eingeschaltet, bevor das Gerät neu startet */
 #define PANEL_OFF_AFTER_MS 2000 /* so lange Helligkeit 0, dann schläft das Panel (Strom sparen) */
 static TaskHandle_t s_level_task;
 static void level_task(void *arg);
@@ -304,7 +305,7 @@ bool sk_board_hold_image(const uint16_t *img, const uint16_t *old)
     return ok;
 }
 
-bool sk_board_link_up(const uint16_t *img)
+static esp_err_t link_up_once(const uint16_t *img)
 {
     static const uint8_t CX[4] = {0x00, 0x06, 0x01, 0xD7}, CY[4] = {0x00, 0x00, 0x01, 0xD1}; /* ganzes Bild */
     xSemaphoreTake(s_link, portMAX_DELAY);
@@ -314,9 +315,24 @@ bool sk_board_link_up(const uint16_t *img)
         esp_lcd_panel_io_tx_param(s_lcd.io, 0x2B, CY, 4);
         err = video_open(img);
     }
+    if (err != ESP_OK) link_close(true); /* Halbfertiges abbauen, der nächste Versuch beginnt von vorn */
     xSemaphoreGive(s_link);
-    if (err == ESP_OK) err = esp_lv_adapter_sleep_recover(s_disp, s_lcd.dpi, s_lcd.io);
-    if (err != ESP_OK) ESP_LOGE(TAG, "Display nach dem Schlaf: %s", esp_err_to_name(err));
+    return err;
+}
+
+/* Mehrere Versuche: Am 26.12.2026 scheiterte das Einschalten nach dem Schlaf einmal (gleichzeitig startete der
+ * Funkchip), und sk_sleep.c startet das Gerät dann neu. */
+bool sk_board_link_up(const uint16_t *img)
+{
+    esp_err_t err = ESP_FAIL;
+    for (int i = 0; i < LINK_TRIES && err != ESP_OK; i++) {
+        if (i > 0) vTaskDelay(pdMS_TO_TICKS(50));
+        err = link_up_once(img);
+        if (err != ESP_OK) ESP_LOGE(TAG, "Display nach dem Schlaf (Versuch %d): %s", i + 1, esp_err_to_name(err));
+    }
+    if (err != ESP_OK) return false;
+    err = esp_lv_adapter_sleep_recover(s_disp, s_lcd.dpi, s_lcd.io);
+    if (err != ESP_OK) ESP_LOGE(TAG, "Oberfläche nach dem Schlaf: %s", esp_err_to_name(err));
     return err == ESP_OK;
 }
 
