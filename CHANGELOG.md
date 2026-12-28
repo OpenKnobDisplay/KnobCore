@@ -6,7 +6,11 @@ All notable changes to KnobCore are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] – 2026-12-28
+
 ### Added
+- Laying the palm on the display sends the knob to standby at once, and a hand on the display no longer triggers taps or swipes
+  (setting "Palm: standby", on by default).
 - Setting "Tap to wake (battery)": when off, the touch chip sleeps while the display is off on battery. Lifting, turning and the
   button still wake the knob.
 - Settings, “Battery”: a rough estimate of the remaining time (based on the current settings and the daily use counted on

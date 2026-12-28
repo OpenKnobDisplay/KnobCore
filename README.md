@@ -41,7 +41,7 @@ dependencies:
   timo-g/waveshare_esp32p4_knob:
     git: https://github.com/OpenKnobDisplay/KnobCore.git
     path: boards/waveshare_esp32p4_knob
-    version: v0.3.0      # fester Stand, siehe „Versionen“
+    version: v0.4.0      # fester Stand, siehe „Versionen“
 ```
 
 `idf.py` lädt das beim Bauen nach `managed_components/` und hält den genauen Stand in `dependencies.lock`
