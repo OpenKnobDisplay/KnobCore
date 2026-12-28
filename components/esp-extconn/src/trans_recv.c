@@ -21,6 +21,7 @@
 #include "ext_default.h"
 #include "esp_dma_utils.h"
 #include "esp_heap_caps.h"
+#include "esp_system.h"
 
 // TODO: 32K!!!
 #define RECV_BUF_LEN (32 * 1024)
@@ -166,8 +167,15 @@ static esp_err_t handle_intr1(uint32_t intr, uint32_t wait_ms)
 }
 #endif
 
+/* SoKnob: Das Original verließ bei einem Lesefehler die Task-Funktion. Ein FreeRTOS-Task darf nicht zurückkehren (Sprung
+ * auf Adresse 0, Absturz). Einzelne Fehler kommen vor, wenn der Chip beim Neustart nicht hochkommt; dann weiter
+ * versuchen. Bleibt der Bus gestört, ist das Gerät ohne WLAN: geordnet neu starten. */
+#define RECV_DEAD_MS 10000
+
 static void trans_recv_task(void *args)
 {
+    bool bad = false; /* letztes Lesen gescheitert, seit bad_since jedes */
+    TickType_t bad_since = 0, bad_last = 0;
     ESP_LOGI(TAG, "TRANS RECV START");
     while (true) {
         uint32_t intr_0 = 0;
@@ -178,6 +186,7 @@ static void trans_recv_task(void *args)
             continue;
         }
         if (s_rx_hold) {
+            bad = false;
             vTaskDelay(pdMS_TO_TICKS(2));
             continue;
         }
@@ -185,11 +194,28 @@ static void trans_recv_task(void *args)
         esp_extconn_sdio_lock();
         if (s_rx_hold) { /* wartete schon an der Sperre, als der Chip neu startete */
             esp_extconn_sdio_unlock();
+            bad = false;
             vTaskDelay(pdMS_TO_TICKS(2));
             continue;
         }
         ret = esp_extconn_sdio_get_intr(&intr_0, &intr_1);
-        ESP_RETURN_ON_FALSE(ret == ESP_OK, esp_extconn_sdio_unlock(), TAG, "interrupt read failed");
+        if (ret != ESP_OK) {
+            esp_extconn_sdio_unlock();
+            const TickType_t now = xTaskGetTickCount();
+            const bool pause = now - bad_last > pdMS_TO_TICKS(3000); /* dazwischen war Ruhe: neuer, einzelner Fehler */
+            bad_last = now;
+            if (!bad || pause) {
+                bad = true;
+                bad_since = now;
+                ESP_LOGE(TAG, "interrupt read failed");
+            } else if (now - bad_since > pdMS_TO_TICKS(RECV_DEAD_MS)) {
+                ESP_LOGE(TAG, "bus dead, restart");
+                esp_restart();
+            }
+            vTaskDelay(pdMS_TO_TICKS(20));
+            continue;
+        }
+        bad = false;
         if (intr_0 == 0 && intr_1 == 0) {
             esp_extconn_sdio_unlock();
             continue;

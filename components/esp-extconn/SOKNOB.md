@@ -24,6 +24,9 @@ neu, ohne das Gerät neu zu starten.
   antwortete der Chip schneller, ging die Antwort verloren („bootup failed“ nach 10 s).
 - `esp_sip_write_mem()`: ohne `vTaskDelay(1)` je 256-Byte-Block. Das Laden der Chip-Firmware dauert damit
   ~0,2 statt ~2,2 s.
+- Empfangs- und Sende-Task (`src/trans_recv.c`, `src/trans_wifi.c`) laufen nach einem Busfehler weiter. Im Original verließen
+  sie dabei ihre Task-Funktion (`ESP_RETURN_ON_FALSE`); ein FreeRTOS-Task darf das nicht, das Gerät stürzte ab (Sprung auf
+  Adresse 0). Scheitert das Lesen 10 s lang durchgehend, startet das Gerät neu.
 
 ## Sende-Task beim Abschalten und Neustart anhalten
 

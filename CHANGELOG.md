@@ -30,6 +30,8 @@ All notable changes to KnobCore are listed here. The format follows
 - Faster start: several preparation steps run per frame instead of one, so less time goes into drawing the start screen.
 
 ### Fixed
+- A read or write error on the bus to the radio chip, for example when it did not come up at once after sleep, crashed and
+  restarted the knob. It now carries on.
 - When the knob was only lifted, the radio went off before the apps could sign off from the network. It now waits a moment.
 - Waking up on battery: if the display does not start, the knob tries again up to three times instead of restarting at once.
 - App picker: opening an app for the first time no longer stutters (the glass background was recomputed for every step of the

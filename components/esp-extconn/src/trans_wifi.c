@@ -253,7 +253,10 @@ static void wifi_send_task(void *args)
         }
         err = esp_extconn_sdio_send_packet(EXT_CONN_WIFI_SDIO_FUNC, send_buf, send_len);
         esp_extconn_sdio_unlock();
-        ESP_RETURN_ON_FALSE(err == ESP_OK,, TAG, "WiFi send error");
+        /* SoKnob: Paket verwerfen statt die Task-Funktion zu verlassen (Absturz, siehe trans_recv.c) */
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "WiFi send error 0x%X", err);
+        }
 
         tx_done(eb);
     }
