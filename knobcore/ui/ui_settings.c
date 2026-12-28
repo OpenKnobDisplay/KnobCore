@@ -45,6 +45,7 @@ ui_settings_t ui_cfg = {
     .design = 1, /* Glas-Design als Vorgabe (Emulator: classic) */
     .accent = 0,
     .lift_wake = 1,
+    .touch_wake = 1,
     .use_min = UI_EST_USE_MIN,
     .batt = {100, 100, 100, 100},
     .debug = 0,
@@ -118,6 +119,7 @@ static const ui_settings_int_t FIELDS[] = {
     {"accent", &ui_cfg.accent},
     {"text_size", &ui_cfg.text_size},
     {"lift_wake", &ui_cfg.lift_wake},
+    {"touch_wake", &ui_cfg.touch_wake},
     {"use_min", &ui_cfg.use_min},
     {"batt_awake", &ui_cfg.batt.awake},
     {"batt_clock", &ui_cfg.batt.clock},

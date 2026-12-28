@@ -78,6 +78,7 @@ static volatile bool s_allow;
 typedef struct {
     int64_t us;
     bool motion; /* Lagesensor darf wecken */
+    bool touch;  /* Touch darf wecken (false: sein Chip schläft, der Pegel an INT sagt dann nichts) */
     esp_err_t err;
     wake_t why;
 } nap_t;
@@ -95,6 +96,11 @@ static const struct {
 };
 #define N_PINS (sizeof PINS / sizeof PINS[0])
 
+static bool may_wake(const nap_t *n, size_t i)
+{
+    return (PINS[i].why != WAKE_MOTION || n->motion) && (PINS[i].why != WAKE_TOUCH || n->touch);
+}
+
 static bool pin_active(size_t i)
 {
     return gpio_get_level(PINS[i].pin) == (PINS[i].wake == GPIO_INTR_HIGH_LEVEL);
@@ -105,7 +111,7 @@ static void nap(void *arg)
     nap_t *n = arg;
     for (size_t i = 0; i < N_PINS; i++) {
         gpio_intr_disable(PINS[i].pin);
-        if (PINS[i].why != WAKE_MOTION || n->motion) gpio_wakeup_enable(PINS[i].pin, PINS[i].wake);
+        if (may_wake(n, i)) gpio_wakeup_enable(PINS[i].pin, PINS[i].wake);
     }
     esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
     esp_sleep_enable_timer_wakeup((uint64_t)n->us);
@@ -115,9 +121,9 @@ static void nap(void *arg)
     if (n->err == ESP_OK && (esp_sleep_get_wakeup_causes() & BIT(ESP_SLEEP_WAKEUP_GPIO))) {
         /* Reihenfolge der Tabelle: eine Bedienung zählt mehr als die Bewegung, die sie auslöst. Kein Pin mehr
          * aktiv (sehr kurzer Impuls): war der Touch, der pulst; die anderen halten länger. */
-        n->why = WAKE_TOUCH;
+        n->why = n->touch ? WAKE_TOUCH : WAKE_TIME;
         for (size_t i = 0; i < N_PINS; i++) {
-            if ((PINS[i].why == WAKE_MOTION && !n->motion) || !pin_active(i)) continue;
+            if (!may_wake(n, i) || !pin_active(i)) continue;
             n->why = PINS[i].why;
             break;
         }
@@ -282,7 +288,11 @@ static void doze(ui_doze_t mode)
     rtc_set();
     ESP_LOGW(TAG, "Prozessor schläft (%s)", clock ? "Uhr" : "dunkel");
 
-    nap_t n = {.motion = true};
+    sk_board_lock(-1);
+    const bool touch = clock || ui_touch_wanted(); /* zur Uhr gehört das Tippen dazu */
+    sk_board_unlock();
+    const bool touch_off = !touch && sk_board_touch_sleep(true);
+    nap_t n = {.motion = true, .touch = !touch_off};
     int naps = 0;
     for (int64_t t = t0;; naps++) {
         sk_board_lock(-1);
@@ -327,6 +337,7 @@ static void doze(ui_doze_t mode)
     }
 
     const int64_t t1 = esp_timer_get_time();
+    if (touch_off) sk_board_touch_sleep(false);
     sk_pm_set_saving(false); /* voller Takt: sonst kommen die ersten Bilder zu spät beim Panel an (Unterlauf) */
     rtc_check();
     sk_board_lock(-1);

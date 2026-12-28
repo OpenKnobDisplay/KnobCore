@@ -176,9 +176,10 @@ static uint32_t s_quiet_t; /* zuletzt Bedienung oder (mit Funk) Musik */
  * (Musik läuft): Er kostet mehr als alles andere im Standby, und erst ohne ihn darf der Prozessor schlafen.
  * Beim Wecken fragt das Modul seinen Stand neu ab. */
 #define UI_RADIO_OFF_MS 5000 /* kurz: Beim Wecken steht die Verbindung nach ~0,5 s wieder */
+#define UI_RADIO_LIFT_MS 800 /* nach bloßem Anheben: nur so lange, bis sich die Module abgemeldet haben (Abos) */
 /* Nur angehoben (oder angestoßen) und dann nichts bedient: Der Funk startet dabei schon, damit die Verbindung
  * beim ersten Drehen möglichst steht. Kommt keine Bedienung, geht es im Akkubetrieb nach dieser Zeit zurück
- * in den Standby und der Funkchip gleich wieder aus. */
+ * in den Standby und der Funkchip gleich wieder aus (UI_RADIO_LIFT_MS). */
 #define UI_LIFT_ONLY_MS 10000
 static bool s_lift_only; /* seit dem Wecken nur Bewegung, keine Bedienung */
 static uint32_t s_lift_t; /* wann das Anheben geweckt hat */
@@ -339,6 +340,11 @@ bool ui_motion_wanted(void)
     return s_motion && ui_cfg.lift_wake; /* im Standby wecken, im Betrieb wie eine Bedienung (Dimmen) */
 }
 
+bool ui_touch_wanted(void)
+{
+    return ui_cfg.touch_wake;
+}
+
 static bool wake(bool full);
 
 /* Bewegung: im Standby ganz wach, auch aus „Display aus“ per Halten (dort weckt Tippen erst zur Uhr). Im
@@ -497,7 +503,7 @@ static bool mod_busy(void)
 static void step_radio(uint32_t now)
 {
     if (!s_saving_now) s_radio_t = now;
-    bool off = s_saving_now && lv_tick_diff(now, s_radio_t) >= (s_lift_only ? 0 : UI_RADIO_OFF_MS);
+    bool off = s_saving_now && lv_tick_diff(now, s_radio_t) >= (s_lift_only ? UI_RADIO_LIFT_MS : UI_RADIO_OFF_MS);
     if (off == s_radio_is_off || !s_radio_off) return;
     s_radio_is_off = off;
     printf("[ui] Funkchip %s\n", off ? "aus (Standby)" : "an");

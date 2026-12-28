@@ -166,6 +166,7 @@ typedef struct {
     ui_estimate_scale_t batt; /* gelernt: Verbrauch und Ladedauer des eingebauten Akkus (ui_estimate.h) */
     int text_size;     /* 0 Normal, 1 Groß (Titel und Listen, ui_text_px) */
     int lift_wake;     /* Anheben weckt (Lagesensor, nur wenn vorhanden) */
+    int touch_wake;    /* Akkubetrieb: Tippen weckt aus „Display aus“; aus = der Touch-Chip schläft dort mit */
     int debug;         /* Fehlersuche: Bildrate/CPU-Anzeige, auf dem Gerät Logs und Messungen */
 } ui_settings_t;
 
@@ -233,7 +234,7 @@ typedef struct ui_opt_s {
 enum {
     O_BRIGHTNESS = 1, O_ROTATION, O_DIM, O_SLEEP, O_STANDBY, O_STANDBY_BRIGHT, O_OFF, O_TRANSITION, O_DESIGN,
     O_GLASS, O_ACCENT, O_ORIENT, O_LANGUAGE, O_WIFI, O_DEBUG, O_RESET, O_VERSION, O_UPDATE, O_BATTERY, O_TEXT_SIZE,
-    O_LIFT, O_CLOCK_OFF,
+    O_LIFT, O_CLOCK_OFF, O_TOUCH_WAKE,
 };
 /** Geräte-Einstellungen in Anzeigereihenfolge (ohne nicht vorhandene wie Akku oder Lagesensor). open: die
  *  Seite ist gerade offen (dann springt „Update“ nicht nach oben). Die Liste bleibt bis zum nächsten Aufruf gültig. */

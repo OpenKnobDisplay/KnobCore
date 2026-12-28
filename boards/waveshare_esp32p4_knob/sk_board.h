@@ -48,6 +48,10 @@ void sk_board_set_rotation_and_restart(int degrees);
  *  Einmal pro Sekunde aufrufen; die Register werden dabei zurückgesetzt. */
 void sk_board_check_display(void);
 
+/** Touch-Chip schlafen legen (true) bzw. wecken. Nur, während die Oberfläche steht (Prozessorschlaf). Liefert, ob
+ *  er jetzt schläft. */
+bool sk_board_touch_sleep(bool on);
+
 /** Prozessorschlaf (sk_sleep.c): Bilder sind SK_BOARD_LCD_RES² Punkte RGB565, schon so gedreht, wie das Panel
  *  sie zeigt.
  *  link_down: LVGL anhalten, Bilddatenstrom und Verbindung abbauen. false = nichts geändert.

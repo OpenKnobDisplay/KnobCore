@@ -275,6 +275,28 @@ static void ram_window(const uint16_t *img, int x0, int y0, int w, int h)
     if (n) esp_lcd_panel_io_tx_param(s_lcd.io, c, buf, n);
 }
 
+/* Touch-Chip CST9217 schlafen legen (Befehlsmodus, dann Schlaf) bzw. über seine Reset-Leitung wecken. Im Schlaf
+ * antwortet er nicht; nach dem Reset meldet er nach ~50 ms wieder Berührungen. */
+bool sk_board_touch_sleep(bool on)
+{
+    if (!s_touch || !s_touch->touch_handle) return false;
+    esp_lcd_touch_handle_t tp = s_touch->touch_handle;
+    const gpio_num_t rst = tp->config.rst_gpio_num;
+    if (rst == GPIO_NUM_NC) return false; /* bekäme ihn nicht wieder wach */
+    if (on) {
+        const uint8_t mode = 0x01, sleep = 0x05;
+        esp_err_t err = esp_lcd_panel_io_tx_param(tp->io, 0xD1, &mode, 1);
+        vTaskDelay(pdMS_TO_TICKS(10));
+        if (err == ESP_OK) err = esp_lcd_panel_io_tx_param(tp->io, 0xD1, &sleep, 1);
+        if (err == ESP_OK) return true;
+        ESP_LOGW(TAG, "Touch schläft nicht ein: %s", esp_err_to_name(err));
+    }
+    gpio_set_level(rst, 0);
+    vTaskDelay(pdMS_TO_TICKS(10));
+    gpio_set_level(rst, 1);
+    return false;
+}
+
 bool sk_board_hold_image(const uint16_t *img, const uint16_t *old)
 {
     const int N = SK_BOARD_LCD_RES, BAND = 16;

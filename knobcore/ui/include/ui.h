@@ -140,6 +140,8 @@ void ui_input_button(ui_btn_event_t ev);
 void ui_motion_available(bool on);
 bool ui_motion_wanted(void);
 void ui_input_motion(void);
+/** Darf der Touch aus „Display aus“ wecken (Einstellung „Tippen weckt“)? Sonst legt das Board den Touch-Chip schlafen. */
+bool ui_touch_wanted(void);
 
 /** Prozessorschlaf im Standby (das Board schläft, die Oberfläche sagt, wann es darf). Alles unter der
  *  LVGL-Sperre aufrufen.

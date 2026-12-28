@@ -351,6 +351,7 @@ int ui_opt_get(const ui_opt_t *o)
     case O_ACCENT: return ui_cfg.accent;
     case O_TEXT_SIZE: return ui_cfg.text_size;
     case O_LIFT: return ui_cfg.lift_wake;
+    case O_TOUCH_WAKE: return ui_cfg.touch_wake;
     case O_WIFI: return wifi_value();
     case O_LANGUAGE: return sk_i18n_get();
     case O_DEBUG: return ui_cfg.debug;
@@ -386,6 +387,7 @@ void ui_opt_set(const ui_opt_t *o, int v)
     case O_ACCENT: cfg = &ui_cfg.accent; break;
     case O_TEXT_SIZE: cfg = &ui_cfg.text_size; break;
     case O_LIFT: cfg = &ui_cfg.lift_wake; break;
+    case O_TOUCH_WAKE: cfg = &ui_cfg.touch_wake; break;
     case O_WIFI: return;    /* Antippen öffnet die Einrichtung (scr_opts_tap) */
     case O_RESET: return;   /* Antippen, dann bestätigen (scr_opts_tap) */
     case O_VERSION: return; /* nur Anzeige */
@@ -815,6 +817,8 @@ static ui_opt_t SETTINGS[] = { /* nicht const: Zahl der Sprachen steht erst zur 
      * mit der Gehäusetaste */
     OPT(O_OFF, N_("Ausschalten (Akku)"), CHOICE(OFF_V, OFF_L), NULL),
     OPT(O_LIFT, N_("Anheben weckt"), OPT_BOOL, 0, 1, 1, NULL, NULL, 0, NULL), /* nur mit Lagesensor */
+    /* Akkubetrieb: aus = der Touch-Chip schläft mit, solange das Display aus ist; Anheben, Drehen und Taste wecken */
+    OPT(O_TOUCH_WAKE, N_("Tippen weckt (Akku)"), OPT_BOOL, 0, 1, 1, NULL, NULL, 0, NULL),
     OPT(O_TRANSITION, N_("Wechsel ↑↓"), CHOICE(TWO_V, TRANS_L), NULL),
     OPT(O_LANGUAGE, N_("Sprache"), OPT_CHOICE, 0, 0, 1, LANG_V, LANG_L, 1, NULL), /* n_values: init_languages() */
     OPT(O_DESIGN, N_("Design"), CHOICE(TWO_V, DESIGN_L), NULL),
@@ -864,7 +868,7 @@ static void init_languages(void)
 /* Nur für Geräte mit Akku: ohne Akku nie sichtbar (der Akku ist optional) */
 static bool battery_only(int id)
 {
-    return id == O_BATTERY || id == O_OFF || id == O_CLOCK_OFF;
+    return id == O_BATTERY || id == O_OFF || id == O_CLOCK_OFF || id == O_TOUCH_WAKE;
 }
 
 /* Liegt ein Update bereit, steht „Update“ ganz oben (nach „Akku“), damit es beim Öffnen auffällt.

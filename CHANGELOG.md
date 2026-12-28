@@ -7,6 +7,8 @@ All notable changes to KnobCore are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- Setting "Tap to wake (battery)": when off, the touch chip sleeps while the display is off on battery. Lifting, turning and the
+  button still wake the knob.
 - Settings, “Battery”: a rough estimate of the remaining time (based on the current settings and the daily use counted on
   the device) and, on USB, of the time until the battery is full.
 - App picker: apps can bring a finished picture as icon (`icon_full`, `ui_apps_icon_image`, made from an SVG with
@@ -28,6 +30,7 @@ All notable changes to KnobCore are listed here. The format follows
 - Faster start: several preparation steps run per frame instead of one, so less time goes into drawing the start screen.
 
 ### Fixed
+- When the knob was only lifted, the radio went off before the apps could sign off from the network. It now waits a moment.
 - Waking up on battery: if the display does not start, the knob tries again up to three times instead of restarting at once.
 - App picker: opening an app for the first time no longer stutters (the glass background was recomputed for every step of the
   accent colour fade).

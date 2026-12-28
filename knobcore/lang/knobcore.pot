@@ -527,6 +527,10 @@ msgstr ""
 msgid "Tippen sucht"
 msgstr ""
 
+#: ui/scr_opts.c
+msgid "Tippen weckt (Akku)"
+msgstr ""
+
 #: ui/scr_actions.c
 msgid "Tippen wählt · Wischen schließt"
 msgstr ""
