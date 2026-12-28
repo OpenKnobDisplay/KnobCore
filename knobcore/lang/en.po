@@ -119,6 +119,10 @@ msgstr "Tap, then turn"
 msgid "Apr."
 msgstr "Apr"
 
+#: ui/scr_opts.c
+msgid "Auflegen: Standby"
+msgstr "Palm: standby"
+
 #: ui/scr_standby.c
 msgid "Aug."
 msgstr "Aug"

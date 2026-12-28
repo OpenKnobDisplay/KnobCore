@@ -773,6 +773,7 @@ static void on_release(void)
         return;
     }
     if (s_held) { /* auch wenn das Display beim Ziehen eingeschlafen ist */
+        if (ui_touch_cancelled()) s_pos = s_held_pos, dx = 0; /* Hand: zurück zur App von vorher */
         pick_drop(dx);
         return;
     }

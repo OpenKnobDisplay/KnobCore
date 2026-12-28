@@ -6,7 +6,7 @@
  *
  * Ein Ablauf ist ein Text mit Schritten, durch „;“ getrennt, z. B.
  *   "wait 15000; echo ruhe; wait 5000; echo musik; key up; wait 3000; echo ende"
- * Schritte: wait MS, tap X Y, long X Y, press X Y, move X Y, release, hold, turn N, key NAME, shot DATEI,
+ * Schritte: wait MS, tap X Y, long X Y, press X Y, move X Y, release, palm [off], hold, turn N, key NAME, shot DATEI,
  * echo TEXT, quit. „echo“ schließt einen Messabschnitt ab: Die Bildzeiten seit dem letzten „echo“
  * erscheinen unter dem Namen des vorigen Abschnitts. So misst man dieselbe Szene auf Mac und Gerät und
  * erhält den Umrechnungsfaktor (Python-Vergleich: wie ein kleines Makro mit timeit je Abschnitt).

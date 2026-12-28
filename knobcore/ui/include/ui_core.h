@@ -165,6 +165,7 @@ typedef struct {
     int use_min;       /* Bedienung am Akku in Minuten je Tag, vom Gerät gezählt (ui_estimate.h) */
     ui_estimate_scale_t batt; /* gelernt: Verbrauch und Ladedauer des eingebauten Akkus (ui_estimate.h) */
     int text_size;     /* 0 Normal, 1 Groß (Titel und Listen, ui_text_px) */
+    int palm_sleep;    /* aufgelegte Hand schickt in den Standby */
     int lift_wake;     /* Anheben weckt (Lagesensor, nur wenn vorhanden) */
     int touch_wake;    /* Akkubetrieb: Tippen weckt aus „Display aus“; aus = der Touch-Chip schläft dort mit */
     int debug;         /* Fehlersuche: Bildrate/CPU-Anzeige, auf dem Gerät Logs und Messungen */
@@ -234,7 +235,7 @@ typedef struct ui_opt_s {
 enum {
     O_BRIGHTNESS = 1, O_ROTATION, O_DIM, O_SLEEP, O_STANDBY, O_STANDBY_BRIGHT, O_OFF, O_TRANSITION, O_DESIGN,
     O_GLASS, O_ACCENT, O_ORIENT, O_LANGUAGE, O_WIFI, O_DEBUG, O_RESET, O_VERSION, O_UPDATE, O_BATTERY, O_TEXT_SIZE,
-    O_LIFT, O_CLOCK_OFF, O_TOUCH_WAKE,
+    O_LIFT, O_PALM, O_CLOCK_OFF, O_TOUCH_WAKE,
 };
 /** Geräte-Einstellungen in Anzeigereihenfolge (ohne nicht vorhandene wie Akku oder Lagesensor). open: die
  *  Seite ist gerade offen (dann springt „Update“ nicht nach oben). Die Liste bleibt bis zum nächsten Aufruf gültig. */
@@ -276,6 +277,13 @@ bool ui_wake_app(void);
 bool ui_wake_turn(void);
 /* Weckt ein kurzer Druck auf die Gehäusetaste? Im Standby, und kurz nachdem das Anheben geweckt hat. */
 bool ui_button_wakes(void);
+/* Aufgelegte Hand (Board): ob sie in den Standby schickt; angefangene Berührung abbrechen; Hand liegt lange genug */
+bool ui_palm_wanted(void);
+void ui_touch_cancel(bool on);
+/** Beim Loslassen fragen: Die Berührung war eine Hand. Angefangene Gesten (Wischen, Ziehen) zurücknehmen statt
+ *  ausführen; Tipps hält schon ui_wake() auf. */
+bool ui_touch_cancelled(void);
+void ui_input_palm(void);
 /** Schlafmodus (Standby): Uhr bzw. Display aus. */
 void ui_standby_enter(bool by_hold);
 bool ui_sleeping(void);

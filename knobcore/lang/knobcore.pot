@@ -119,6 +119,10 @@ msgstr ""
 msgid "Apr."
 msgstr ""
 
+#: ui/scr_opts.c
+msgid "Auflegen: Standby"
+msgstr ""
+
 #: ui/scr_standby.c
 msgid "Aug."
 msgstr ""

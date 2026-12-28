@@ -322,6 +322,7 @@ void ui_standby_enter(bool by_hold)
 }
 
 static void set_calm(bool calm);
+static float clock_level(void);
 
 static bool s_motion; /* Lagesensor läuft */
 
@@ -358,11 +359,48 @@ void ui_input_motion(void)
     s_lift_only = lift;
 }
 
+/* Eine Hand liegt auf (Board: sk_touch.c). Ihr angefangener Tipp soll nichts auslösen: Jede Bedienung per Touch
+ * fragt zuerst ui_wake(), und solange der Abbruch läuft, sagt das „weckt nur“. */
+static bool s_touch_cancel;
+static uint32_t s_touch_cancel_t;
+#define TOUCH_CANCEL_MAX_MS 1000 /* Der Chip kann mitten drin verstummen: Dann muss sich das Gerät wecken lassen */
+
+bool ui_palm_wanted(void)
+{
+    return ui_cfg.palm_sleep;
+}
+
+void ui_touch_cancel(bool on)
+{
+    s_touch_cancel = on;
+    s_touch_cancel_t = lv_tick_get();
+    if (!on) return;
+    for (lv_indev_t *in = lv_indev_get_next(NULL); in; in = lv_indev_get_next(in)) {
+        if (lv_indev_get_type(in) == LV_INDEV_TYPE_POINTER) lv_indev_wait_release(in);
+    }
+}
+
+void ui_input_palm(void)
+{
+    if (s_sleeping || ui_start_showing() || scr_opts_ota_running()) return;
+    printf("[ui] Hand aufgelegt: Standby\n");
+    ui_haptic(1);
+    /* Ohne Ausblenden: Unter der Hand sieht es niemand, und die Uhr soll gleich da sein. Höchstens so hell wie sie,
+     * sonst leuchtete die Uhr kurz auf */
+    enter_sleep(0, false);
+    s_level = fminf(s_level, clock_level());
+}
+
+bool ui_touch_cancelled(void)
+{
+    return s_touch_cancel && lv_tick_diff(lv_tick_get(), s_touch_cancel_t) < TOUCH_CANCEL_MAX_MS;
+}
+
 /* full: aus dem Dunkeln gleich zur App statt erst zur Uhr */
 static bool wake(bool full)
 {
     full |= s_turning;
-    if (s_peek_press && s_sleeping && !full) return false;
+    if (ui_touch_cancelled() || (s_peek_press && s_sleeping && !full)) return false;
     set_calm(false);
     s_last_input = lv_tick_get();
     s_dimmed = false;

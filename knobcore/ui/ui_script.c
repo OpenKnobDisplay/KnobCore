@@ -9,6 +9,7 @@
  * Warten und Flush hängen von der Plattform ab (Gerät: Bildwechsel im 60-Hz-Takt des Panels,
  * Simulator: Kopie ins SDL-Fenster) und stehen deshalb getrennt da.
  */
+#include "ui_core.h"
 #include "ui_script.h"
 
 #include <stdio.h>
@@ -165,6 +166,8 @@ static void step_cb(lv_timer_t *t)
             if (s_hooks.finger) s_hooks.finger(a, b, true);
         } else if (!strcmp(word, "release")) {
             if (s_hooks.finger) s_hooks.finger(0, 0, false);
+        } else if (!strcmp(word, "palm")) { /* angefangene Berührung als Hand abbrechen; „palm off“ hebt es auf */
+            ui_touch_cancel(strcmp(arg, "off") != 0);
         } else if (!strcmp(word, "hold")) {
             ui_input_hold();
         } else if (!strcmp(word, "button")) { /* Gehäusetaste: „button“ kurz, „button hold“ gehalten */

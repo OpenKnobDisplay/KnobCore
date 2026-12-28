@@ -12,7 +12,7 @@
 set(SK_BOARD_NAME "esp32_p4_knob_touch_amoled_1_75")
 set(board_srcs knob_main.c sk_board.c sk_button.c sk_imu.c sk_irqwatch.c sk_knob.c sk_lv_mem.c sk_ota.c sk_panel_init.c
                sk_periph.c sk_plog.c sk_pm.c sk_power.c sk_powerlog.c sk_profile.c sk_realloc.c sk_settings.c
-               sk_sleep.c sk_time.c sk_wifi.c)
+               sk_sleep.c sk_time.c sk_touch.c sk_wifi.c)
 set(board_includes .)
 
 # Beim ersten Durchlauf („early expansion“) liest ESP-IDF nur die Abhängigkeiten; erst im zweiten

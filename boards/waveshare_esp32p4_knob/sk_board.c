@@ -9,6 +9,7 @@
  */
 #include "sk_board.h"
 #include "sk_pm.h"
+#include "sk_touch.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -426,6 +427,7 @@ lv_display_t *sk_board_display_start(void)
         return NULL;
     }
     touch_rotate(s_touch->touch_handle, rot);
+    sk_touch_attach(s_touch->touch_handle); /* erkennt eine aufgelegte Hand */
     const esp_lv_adapter_touch_config_t tcfg = ESP_LV_ADAPTER_TOUCH_DEFAULT_CONFIG(disp, s_touch->touch_handle);
     if (!esp_lv_adapter_register_touch(&tcfg)) {
         ESP_LOGE(TAG, "LVGL: Touch nicht registriert");
